@@ -379,11 +379,22 @@ main {
   font-size: 1rem;
 }
 
+/* Quatre épreuves : une colonne sur téléphone, deux sur tablette et petit
+   écran, quatre sur grand écran. Jamais trois, qui laissait la quatrième
+   carte seule sur sa ligne. */
 .grille-modes {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   margin-top: 2rem;
+}
+
+@media (min-width: 600px) {
+  .grille-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1180px) {
+  .grille-modes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 /* Chaque carte est un <button> dans un <li> : sans largeur et hauteur
