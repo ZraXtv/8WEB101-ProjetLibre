@@ -241,6 +241,14 @@ main {
   transition: transform 4400ms cubic-bezier(0.55, 0, 0.9, 0.6);
 }
 
+/* Au bout du cadran : l'aiguille bute contre le rupteur et tremble. */
+.logo.rupteur .logo-aiguille { animation: rupteur 90ms linear infinite alternate; }
+
+@keyframes rupteur {
+  from { transform: rotate(72deg); }
+  to { transform: rotate(80deg); }
+}
+
 .logo-text {
   font-weight: 820;
   font-stretch: 125%;

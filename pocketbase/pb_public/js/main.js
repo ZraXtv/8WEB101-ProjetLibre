@@ -1498,15 +1498,18 @@ function initLogoEnFeu() {
   const logo = document.querySelector(".site-header .logo");
   if (!logo) return;
   let montee = null;
+  let allumage = null;
 
   logo.addEventListener("pointerenter", (evenement) => {
     if (evenement.pointerType !== "mouse") return;
     montee = setTimeout(() => logo.classList.add("regime-monte"), EASTER_EGG.attenteMs);
+    allumage = setTimeout(() => logo.classList.add("rupteur"), EASTER_EGG.allumageMs);
   });
 
   logo.addEventListener("pointerleave", () => {
     clearTimeout(montee);
-    logo.classList.remove("regime-monte");
+    clearTimeout(allumage);
+    logo.classList.remove("regime-monte", "rupteur");
   });
 }
 
