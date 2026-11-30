@@ -1490,27 +1490,84 @@ function initFormulaireInscription() {
    L'aiguille monte dans les tours, puis la barre de navigation prend feu.
    Souris seulement : un doigt ne « survole » pas. */
 const EASTER_EGG = {
-  attenteMs: 600,    // un survol bref garde le petit coup d'accélérateur habituel
-  allumageMs: 5000,  // durée de survol avant l'embrasement
-  traverseeS: 1.6,   // durée de la traversée (= animation « traversee » du CSS)
-  voiturePx: 96,     // largeur de la voiture (= attribut width du SVG)
+  attenteMs: 600,       // un survol bref garde le petit coup d'accélérateur habituel
+  allumageMs: 5000,     // durée de survol avant l'embrasement
+  driftS: 1.6,          // burn et drift : la voiture entre en glissant, lentement
+  lancementS: 0.45,     // puis départ canon jusqu'au bord droit
+  positionDrift: 0.14,  // fin du drift : bord gauche de la voiture, en fraction de la barre
+  voiturePx: 96,        // largeur de la voiture (= attribut width du SVG)
 };
 
-/** Fait partir la voiture : chaque flamme et chaque braise attend que
-    l'arrière de la voiture soit passé à sa hauteur. La voiture va de
-    -voiturePx (avant au bord gauche) à la largeur de la barre (arrière au
-    bord droit), à vitesse constante. */
-function programmerTraineeDeFeu(entete, foyer) {
+/** Position de la voiture à l'instant t (s) du passage, dans une barre de
+    « largeur » px : bord gauche x, inclinaison, étirement et flou de
+    vitesse. Drift : arrivée qui ralentit, en tanguant et en tressautant.
+    Lancement : position en u³, une accélération énorme. */
+function positionVoiture(t, largeur) {
+  const { driftS, lancementS, positionDrift, voiturePx } = EASTER_EGG;
+  const depart = -voiturePx;
+  const finDrift = positionDrift * largeur;
+  if (t < driftS) {
+    const u = t / driftS;
+    return {
+      x: depart + (finDrift - depart) * (1 - Math.pow(1 - u, 2.2)) + 3 * Math.sin(2 * Math.PI * 7 * t),
+      angle: -2 + 4 * Math.sin(2 * Math.PI * 2.2 * t),
+      etirement: 1,
+      flou: 0,
+    };
+  }
+  const u = Math.min(1, (t - driftS) / lancementS);
+  return {
+    x: finDrift + (largeur + 20 - finDrift) * u * u * u,
+    angle: -4 * (1 - u),              // elle se cabre au départ
+    etirement: 1 + 0.3 * u,
+    flou: 2.5 * u,
+  };
+}
+
+/** Anime la voiture image par image et dessine les traces de feu derrière
+    elle pendant le lancement. Renvoie une fonction qui arrête tout. */
+function animerVoiture(entete) {
+  const voiture = entete.querySelector(".voiture-feu");
+  const sillons = entete.querySelectorAll(".sillon");
+  if (!voiture) return () => {};
+  const { driftS, lancementS, positionDrift } = EASTER_EGG;
   const largeur = entete.clientWidth;
-  const { traverseeS, voiturePx } = EASTER_EGG;
-  const passage = (fraction) => (traverseeS * (fraction * largeur + voiturePx)) / (largeur + voiturePx);
-  // Les sillons se dessinent du bord gauche (passage de l'arrière en 0) au
-  // bord droit (passage en 1), à la vitesse de la voiture.
-  entete.style.setProperty("--trace-debut", `${Math.max(0, passage(0) - 0.03).toFixed(3)}s`);
-  entete.style.setProperty("--trace-duree", `${(passage(1) - passage(0)).toFixed(3)}s`);
-  // Les braises s'envolent un peu après le passage de la voiture.
+  const departFeu = positionDrift * largeur;
+  const debut = performance.now();
+  let image = 0;
+
+  sillons.forEach((sillon) => { sillon.style.clipPath = "inset(0 100% 0 0)"; });
+  voiture.style.opacity = "1";
+
+  const etape = (maintenant) => {
+    const t = (maintenant - debut) / 1000;
+    const p = positionVoiture(t, largeur);
+    voiture.style.transform = `translateX(${p.x.toFixed(1)}px) rotate(${p.angle.toFixed(2)}deg) scaleX(${p.etirement.toFixed(3)})`;
+    voiture.style.filter = `drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35))${p.flou ? ` blur(${p.flou.toFixed(2)}px)` : ""}`;
+    // Traces de feu : de l'endroit du départ jusqu'à l'arrière de la voiture.
+    if (t >= driftS) {
+      const arriere = Math.min(largeur, Math.max(departFeu, p.x + 4));
+      const clip = `inset(0 ${(largeur - arriere).toFixed(1)}px 0 ${departFeu.toFixed(1)}px)`;
+      sillons.forEach((sillon) => { sillon.style.clipPath = clip; });
+    }
+    if (t < driftS + lancementS) image = requestAnimationFrame(etape);
+    else voiture.style.opacity = "0";
+  };
+  image = requestAnimationFrame(etape);
+  return () => {
+    cancelAnimationFrame(image);
+    voiture.style.opacity = "0";
+  };
+}
+
+/** Les braises s'envolent des traces de feu, après le départ de la voiture. */
+function programmerBraises(foyer) {
   foyer.querySelectorAll(".braise").forEach((braise) => {
-    const retard = passage(Number(braise.dataset.x)) + Math.random() * 1.5;
+    const fraction = Number(braise.dataset.x);
+    const avantDepart = fraction < EASTER_EGG.positionDrift;
+    // Pas de braise là où la voiture n'est pas partie (avant le départ).
+    braise.style.visibility = avantDepart ? "hidden" : "";
+    const retard = EASTER_EGG.driftS + fraction * EASTER_EGG.lancementS + Math.random() * 1.2;
     braise.style.setProperty("--a", `${retard.toFixed(2)}s`);
   });
 }
@@ -1584,7 +1641,7 @@ function chargerFichierSupra(contexte) {
 /** Joue l'enregistrement pendant la traversée, de gauche à droite, avec un
     fondu de sortie. */
 function jouerFichierSupra(contexte, tampon, t0) {
-  const traversee = EASTER_EGG.traverseeS;
+  const traversee = (EASTER_EGG.driftS + EASTER_EGG.lancementS);
   const duree = Math.min(tampon.duration - FICHIER_SUPRA.debutS, traversee + 1.2);
   const source = contexte.createBufferSource();
   source.buffer = tampon;
@@ -1755,7 +1812,7 @@ function regimeSupra(t) {
   const { rupteur, passageVitesse, fin } = SON_SUPRA;
   const points = [
     [0, 2800], [rupteur, 7400], [passageVitesse, 7400],
-    [passageVitesse + 0.1, 5200], [EASTER_EGG.traverseeS, 7000], [fin, 6000],
+    [passageVitesse + 0.1, 5200], [(EASTER_EGG.driftS + EASTER_EGG.lancementS), 7000], [fin, 6000],
   ];
   for (let i = 1; i < points.length; i++) {
     const [t1, r1] = points[i - 1];
@@ -1833,7 +1890,7 @@ function genererMoteurSupra(contexte) {
     nœud de sortie (panoramique), pour y brancher les autres bruits. */
 function jouerMoteurSupra(contexte, t0) {
   const { rupteur, passageVitesse, fin } = SON_SUPRA;
-  const traversee = EASTER_EGG.traverseeS;
+  const traversee = (EASTER_EGG.driftS + EASTER_EGG.lancementS);
 
   // Sortie : volume général, puis position gauche-droite qui suit la voiture.
   // Sans panoramique stéréo (vieux navigateurs), le son reste au centre.
@@ -2060,14 +2117,16 @@ function initLogoEnFeu() {
   initAudioFeu();
   let montee = null;
   let allumage = null;
+  let arreterVoiture = () => {};
 
   logo.addEventListener("pointerenter", (evenement) => {
     if (evenement.pointerType !== "mouse") return;
     montee = setTimeout(() => logo.classList.add("regime-monte"), EASTER_EGG.attenteMs);
     allumage = setTimeout(() => {
       logo.classList.add("rupteur");
-      programmerTraineeDeFeu(entete, creerFlammes(entete));
+      programmerBraises(creerFlammes(entete));
       entete.classList.add("en-feu");
+      arreterVoiture = animerVoiture(entete);
       jouerSonSupra();
       programmerDetonations(entete);
     }, EASTER_EGG.allumageMs);
@@ -2078,6 +2137,7 @@ function initLogoEnFeu() {
     clearTimeout(allumage);
     logo.classList.remove("regime-monte", "rupteur");
     entete.classList.remove("en-feu");
+    arreterVoiture();
   });
 }
 

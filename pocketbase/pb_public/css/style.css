@@ -267,9 +267,9 @@ main {
 
 .site-header { transition: box-shadow 1.4s ease, border-color 1.4s ease; }
 
-/* Un sillon de feu : il se dessine de gauche à droite juste derrière la
-   voiture (début et durée, --trace-debut et --trace-duree, calculés en
-   JavaScript). Le second, plus loin du regard, est plus fin et plus pâle. */
+/* Un sillon de feu : il se dessine derrière la voiture pendant son départ
+   (découpe mise à jour à chaque image en JavaScript). Le second, plus loin
+   du regard, est plus fin et plus pâle. */
 .sillon {
   position: absolute;
   left: 0;
@@ -287,14 +287,6 @@ main {
   transform-origin: 50% 100%;
 }
 
-.site-header.en-feu .sillon {
-  animation: dessine-sillon var(--trace-duree) linear var(--trace-debut) both;
-}
-
-@keyframes dessine-sillon {
-  from { clip-path: inset(0 100% 0 0); }
-  to { clip-path: inset(0 0 0 0); }
-}
 
 /* Cœur du sillon : une bande chauffée à blanc, avec sa lueur. */
 .sillon::before {
@@ -358,8 +350,8 @@ main {
   to { transform: translate(var(--dx), -78px) scale(0.3); opacity: 0; }
 }
 
-/* La voiture : elle entre par la gauche, au ras du bas de la barre, et la
-   traverse jusqu'à sortir à droite. */
+/* La voiture : entre en drift par la gauche puis part comme un canon vers
+   la droite. Sa position est calculée image par image en JavaScript. */
 .piste-voiture {
   position: absolute;
   inset: 0;
@@ -374,15 +366,8 @@ main {
   left: 0;
   opacity: 0;
   transform: translateX(-100%);
-  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
-}
-
-.site-header.en-feu .voiture-feu { animation: traversee 1.6s linear both; }
-
-@keyframes traversee {
-  from { transform: translateX(-100%); opacity: 1; }
-  99% { opacity: 1; }
-  to { transform: translateX(100vw); opacity: 0; }
+  /* Pivote autour de la roue arrière, comme une voiture qui se cabre. */
+  transform-origin: 25% 90%;
 }
 
 .voiture-feu { overflow: visible; }
