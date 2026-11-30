@@ -2,6 +2,10 @@ const MODES = {
   logo: { icone: "🏷️", titre: "Les logos", texte: "Reconnaissez la marque à partir de son emblème." },
   modele: { icone: "🚙", titre: "Les modèles", texte: "Identifiez le modèle d'après une photo." },
   piece: { icone: "🔧", titre: "Les pièces", texte: "Nommez la pièce mécanique présentée." },
+  terminologie: {
+    icone: "📖", titre: "Terminologie", sansPoints: true,
+    texte: "Retrouvez le terme à partir de sa définition. Sans points : pour apprendre le vocabulaire.",
+  },
 };
 
 const DIFFICULTES = [
@@ -205,10 +209,10 @@ let difficulteChoisie = "toutes";
 
 // Début de la phrase d'accueil, selon la difficulté choisie.
 const INTRO_EPREUVES = {
-  toutes: "Trois épreuves",
-  facile: "Trois épreuves faciles",
-  moyen: "Trois épreuves de difficulté moyenne",
-  difficile: "Trois épreuves difficiles",
+  toutes: "Quatre épreuves",
+  facile: "Quatre épreuves faciles",
+  moyen: "Quatre épreuves de difficulté moyenne",
+  difficile: "Quatre épreuves difficiles",
 };
 
 function afficherIntroEpreuves() {
@@ -339,6 +343,12 @@ function construireChrono(limiteMs, quandEcoule) {
 }
 
 function construireCadreImage(question) {
+  // Terminologie : pas d'image, la définition prend sa place.
+  if (!question.image) {
+    const cadre = el("div", "cadre-image cadre-definition");
+    cadre.appendChild(el("p", "definition", question.definition || ""));
+    return cadre;
+  }
   const cadre = el("div", "cadre-image");
   const image = el("img");
   image.src = `${SERVEUR}${question.image}`;
@@ -369,7 +379,7 @@ function afficherQuestion(question) {
 
   const barre = el("div", "barre-jeu");
   barre.appendChild(el("span", null, `Question ${question.position + 1} / ${question.total}`));
-  barre.appendChild(el("span", "score-actuel", `${partie.score} pts`));
+  barre.appendChild(el("span", "score-actuel", question.sansPoints ? "Sans points" : `${partie.score} pts`));
 
   const jauge = el("div", "jauge");
   const remplissage = el("div", "jauge-remplissage");
@@ -472,7 +482,7 @@ async function repondre(choix, zonePropositions, carte) {
   const texte = el("span", `retour-texte ${resultat.correcte ? "gagne" : "perdu"}`, message);
   retour.appendChild(texte);
 
-  if (resultat.correcte) {
+  if (resultat.correcte && !MODES[partie.mode]?.sansPoints) {
     const secondes = (resultat.dureeMs / 1000).toFixed(1).replace(".", ",");
     const points = el("span", "retour-points", `+${resultat.points} pts`);
     points.appendChild(el("span", "retour-bonus",
@@ -587,7 +597,9 @@ function afficherResultat() {
 
   const carte = el("div", "carte-resultat");
   carte.appendChild(el("p", null, "Partie terminée"));
-  carte.appendChild(el("div", "resultat-score", `${partie.score} pts`));
+  // Terminologie : pas de points, le score est le nombre de bonnes réponses.
+  carte.appendChild(el("div", "resultat-score", MODES[partie.mode]?.sansPoints
+    ? `${partie.bonnes} / ${partie.total}` : `${partie.score} pts`));
   carte.appendChild(el("p", "resultat-detail",
     `${partie.bonnes} bonne${partie.bonnes > 1 ? "s" : ""} réponse${partie.bonnes > 1 ? "s" : ""} sur ${partie.total} — ${reussite} %`));
 
@@ -765,7 +777,9 @@ function initClassement() {
   const filtre = document.getElementById("filtre-mode");
   if (!filtre) return;
 
-  const options = [["", "Toutes les épreuves"], ...Object.keys(MODES).map((m) => [m, libelleMode(m)])];
+  // Les épreuves sans points n'ont pas de classement.
+  const options = [["", "Toutes les épreuves"],
+    ...Object.keys(MODES).filter((m) => !MODES[m].sansPoints).map((m) => [m, libelleMode(m)])];
   filtre.replaceChildren(...options.map(([cle, libelle]) => {
     const puce = el("button", "puce", libelle);
     puce.type = "button";

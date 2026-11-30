@@ -576,6 +576,18 @@ main {
   overflow: hidden;
 }
 
+/* Terminologie : la définition à la place de l'image. */
+.cadre-definition { background: var(--surface); }
+.definition {
+  margin: 0;
+  max-width: 34rem;
+  font-size: clamp(1.05rem, 0.95rem + 0.6vw, 1.35rem);
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: center;
+  color: var(--texte);
+}
+
 /* min-height: 0 est indispensable : sans lui l'image ignore la hauteur du
    conteneur flex et déborde du cadre. */
 .cadre-image img {
