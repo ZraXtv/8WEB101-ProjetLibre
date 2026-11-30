@@ -1029,6 +1029,16 @@ tbody tr:last-child td { border-bottom: none; }
 }
 .barre-admin input[type="search"] { flex: 1 1 14rem; min-width: 0; }
 .barre-admin .btn { padding: 9px 14px; }
+.bouton-tri {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.bouton-tri:hover, th[aria-sort="ascending"] .bouton-tri, th[aria-sort="descending"] .bouton-tri { color: var(--texte); }
+.fleche-tri { font-size: 10px; }
 .compte-admin { margin: 0.4rem 0 0.8rem; font-size: 13px; color: var(--texte-doux); }
 .table-admin img { width: 64px; height: 40px; object-fit: contain; display: block; }
 .table-admin tr.inactive td { opacity: 0.55; }

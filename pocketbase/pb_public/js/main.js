@@ -1432,7 +1432,66 @@ function traiterFileVignettes() {
 const admin = {
   questions: [],
   filtres: { texte: "", mode: "", etat: "", difficulte: "" },
+  // Tri : colonne et sens (1 croissant, -1 décroissant).
+  tri: { cle: "mode", sens: 1 },
 };
+
+const ORDRE_MODES = Object.keys(MODES);
+
+/* Valeur de tri de chaque colonne. Une question jamais posée n'a pas de taux
+   de réussite : elle passe toujours en fin de liste. */
+const CLES_TRI_ADMIN = {
+  mode: (q) => ORDRE_MODES.indexOf(q.mode),
+  reponse: (q) => sansAccents(q.reponse),
+  difficulte: (q) => q.difficulte,
+  posees: (q) => q.posees,
+  reussite: (q) => tauxReussite(q),
+  actif: (q) => (q.actif ? 1 : 0),
+};
+
+function trierQuestionsAdmin(liste) {
+  const { cle, sens } = admin.tri;
+  const valeur = CLES_TRI_ADMIN[cle];
+  return liste.slice().sort((a, b) => {
+    const va = valeur(a), vb = valeur(b);
+    if (va === null && vb !== null) return 1;
+    if (vb === null && va !== null) return -1;
+    if (va < vb) return -sens;
+    if (va > vb) return sens;
+    // Même taux de réussite : la plus posée d'abord, son taux est plus fiable.
+    if (cle === "reussite" && a.posees !== b.posees) return b.posees - a.posees;
+    // À égalité, ordre alphabétique des réponses.
+    return sansAccents(a.reponse).localeCompare(sansAccents(b.reponse), "fr");
+  });
+}
+
+/* En-têtes cliquables : un bouton dans chaque <th> triable, et aria-sort
+   pour les lecteurs d'écran. Un second clic inverse le sens. */
+function initTriAdmin() {
+  document.querySelectorAll(".table-admin th[data-tri]").forEach((th) => {
+    const cle = th.dataset.tri;
+    const bouton = el("button", "bouton-tri", th.textContent);
+    bouton.type = "button";
+    bouton.appendChild(el("span", "fleche-tri"));
+    bouton.addEventListener("click", () => {
+      // Premier clic : décroissant pour les nombres (les plus posées, les
+      // mieux réussies d'abord), croissant pour le texte.
+      if (admin.tri.cle === cle) admin.tri.sens = -admin.tri.sens;
+      else admin.tri = { cle, sens: ["posees", "reussite", "actif"].includes(cle) ? -1 : 1 };
+      afficherAdmin();
+    });
+    th.replaceChildren(bouton);
+  });
+}
+
+function marquerTriAdmin() {
+  document.querySelectorAll(".table-admin th[data-tri]").forEach((th) => {
+    const actif = th.dataset.tri === admin.tri.cle;
+    th.setAttribute("aria-sort", actif ? (admin.tri.sens > 0 ? "ascending" : "descending") : "none");
+    const fleche = th.querySelector(".fleche-tri");
+    if (fleche) fleche.textContent = actif ? (admin.tri.sens > 0 ? " ▲" : " ▼") : "";
+  });
+}
 
 // Taux de réussite jugé assez fiable à partir de ce nombre de réponses.
 const ADMIN_MIN_REPONSES = 5;
@@ -1567,7 +1626,8 @@ function afficherStatsAdmin() {
 
 function afficherAdmin() {
   const corps = document.getElementById("corps-questions");
-  const liste = questionsFiltrees();
+  const liste = trierQuestionsAdmin(questionsFiltrees());
+  marquerTriAdmin();
   document.getElementById("admin-compte").textContent =
     `${liste.length} question${liste.length > 1 ? "s" : ""} sur ${admin.questions.length}`;
   if (!liste.length) {
@@ -1617,6 +1677,7 @@ async function chargerAdmin() {
     admin.questions = [];
   }
   initFiltresAdmin();
+  initTriAdmin();
   afficherStatsAdmin();
   afficherAdmin();
 }
