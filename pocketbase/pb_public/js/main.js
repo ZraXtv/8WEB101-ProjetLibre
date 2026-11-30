@@ -1585,6 +1585,7 @@ const SON_SUPRA = {
   passageVitesse: 0.95, // levée de pied puis passage de la seconde
   fin: 2.3,             // le son s'éteint après la sortie de la voiture
   crissement: 0.7,      // durée du crissement des pneus au démarrage (burn)
+  echoTunnel: 0.6,      // part du son envoyée dans l'écho de tunnel (0 = sec)
   // Coups de feu à l'échappement : au passage de vitesse, puis à la sortie.
   petarades: [0.99, 1.07, 1.19, 1.5, 1.58, 1.72],
 };
@@ -1798,6 +1799,36 @@ function jouerMoteurSupra(contexte, t0) {
   return panoramique;
 }
 
+/** Écho de tunnel : réponse impulsionnelle générée (échos nets sur les
+    parois entre 25 et 110 ms, puis traîne qui décroît en ~1,6 s), passée
+    dans une réverbération par convolution. Renvoie l'entrée de l'écho. */
+function creerEchoTunnel(contexte) {
+  const taux = contexte.sampleRate;
+  const duree = 1.8;
+  const reponse = contexte.createBuffer(2, Math.ceil(taux * duree), taux);
+  for (let canal = 0; canal < 2; canal++) {
+    const donnees = reponse.getChannelData(canal);
+    for (let i = 0; i < donnees.length; i++) {
+      const t = i / taux;
+      donnees[i] = (Math.random() * 2 - 1) * Math.exp(-t * 2.4) * 0.5;
+    }
+    // Premiers échos sur les parois, un peu différents à gauche et à droite.
+    for (const [retard, force] of [[0.025, 0.9], [0.048, 0.7], [0.075, 0.55], [0.11, 0.4]]) {
+      donnees[Math.floor((retard + canal * 0.004) * taux)] += force;
+    }
+  }
+  const convolution = contexte.createConvolver();
+  convolution.buffer = reponse;
+  // Un tunnel en béton garde surtout les basses et les médiums.
+  const sourdine = contexte.createBiquadFilter();
+  sourdine.type = "lowpass";
+  sourdine.frequency.value = 3500;
+  const dosage = contexte.createGain();
+  dosage.gain.value = SON_SUPRA.echoTunnel;
+  convolution.connect(sourdine).connect(dosage).connect(contexte.destination);
+  return convolution;
+}
+
 /** Fait rugir la voiture, si le son est déverrouillé. */
 async function jouerSonSupra() {
   const contexte = contexteAudioPret();
@@ -1809,7 +1840,9 @@ async function jouerSonSupra() {
     jouerFichierSupra(contexte, tampon, t0);
     return;
   }
-  jouerBruitsSupra(contexte, t0, jouerMoteurSupra(contexte, t0));
+  const sortie = jouerMoteurSupra(contexte, t0);
+  jouerBruitsSupra(contexte, t0, sortie);
+  if (SON_SUPRA.echoTunnel > 0) sortie.connect(creerEchoTunnel(contexte));
 }
 
 /** Rangée de flammes au bas de l'en-tête, créée au premier embrasement.
