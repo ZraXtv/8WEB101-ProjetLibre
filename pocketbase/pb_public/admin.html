@@ -76,11 +76,26 @@
         <button type="button" class="btn btn-secondary" id="admin-reinitialiser">Réinitialiser</button>
       </div>
       <p class="compte-admin" id="admin-compte" aria-live="polite"></p>
+      <div class="actions-admin" id="admin-actions" hidden>
+        <span id="admin-selection" aria-live="polite"></span>
+        <button type="button" class="btn btn-secondary" data-lot="activer">Activer</button>
+        <button type="button" class="btn btn-secondary" data-lot="desactiver">Désactiver</button>
+        <select id="admin-lot-difficulte" aria-label="Nouvelle difficulté de la sélection">
+          <option value="">Difficulté…</option>
+          <option value="1">Facile</option>
+          <option value="2">Moyen</option>
+          <option value="3">Difficile</option>
+        </select>
+        <button type="button" class="btn btn-secondary" id="admin-tout-filtre">Sélectionner tout le filtre</button>
+        <button type="button" class="btn btn-secondary" id="admin-vider-selection">Tout désélectionner</button>
+      </div>
 
       <div class="table-wrapper">
         <table class="table-admin">
           <thead>
             <tr>
+              <th class="colonne-choix"><input type="checkbox" id="admin-choix-page"
+                  aria-label="Sélectionner les questions de la page"></th>
               <th>Image</th>
               <th data-tri="mode">Épreuve</th>
               <th data-tri="reponse">Réponse</th>

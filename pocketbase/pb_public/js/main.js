@@ -1435,6 +1435,10 @@ const admin = {
   // Tri : colonne et sens (1 croissant, -1 décroissant).
   tri: { cle: "mode", sens: 1 },
   page: 1,
+  // Identifiants des questions cochées, gardés d'une page à l'autre.
+  selection: new Set(),
+  // Questions de la page affichée, pour la case « toute la page ».
+  pageCourante: [],
 };
 
 // Lignes par page : plus de mille questions d'un bloc alourdissaient la page.
@@ -1547,6 +1551,21 @@ function ligneQuestionAdmin(question) {
   const tr = el("tr");
   if (!question.actif) tr.classList.add("inactive");
 
+  const celluleChoix = el("td", "colonne-choix");
+  const choix = el("input");
+  choix.type = "checkbox";
+  choix.checked = admin.selection.has(question.id);
+  choix.setAttribute("aria-label", `Sélectionner ${question.reponse}`);
+  choix.addEventListener("change", () => {
+    if (choix.checked) admin.selection.add(question.id);
+    else admin.selection.delete(question.id);
+    tr.classList.toggle("choisie", choix.checked);
+    afficherSelectionAdmin();
+  });
+  tr.classList.toggle("choisie", choix.checked);
+  celluleChoix.appendChild(choix);
+  tr.appendChild(celluleChoix);
+
   const celluleImage = el("td");
   const vignette = el("img");
   vignette.alt = "";
@@ -1644,15 +1663,89 @@ function afficherAdmin() {
     : `${total} sur ${admin.questions.length}`;
   afficherPaginationAdmin(pages);
 
+  admin.pageCourante = page;
+  admin.listeFiltree = liste;
+  afficherSelectionAdmin();
   if (!liste.length) {
     const tr = el("tr");
     const td = el("td", "admin-vide", "Aucune question ne correspond à ces filtres.");
-    td.colSpan = 8;
+    td.colSpan = 9;
     tr.appendChild(td);
     corps.replaceChildren(tr);
     return;
   }
   corps.replaceChildren(...page.map(ligneQuestionAdmin));
+}
+
+/* Barre d'actions groupées : visible dès qu'une question est cochée. */
+function afficherSelectionAdmin() {
+  const n = admin.selection.size;
+  const barre = document.getElementById("admin-actions");
+  barre.hidden = n === 0;
+  document.getElementById("admin-selection").textContent =
+    `${n} question${n > 1 ? "s" : ""} sélectionnée${n > 1 ? "s" : ""}`;
+  const filtrees = admin.listeFiltree || [];
+  const toutFiltre = document.getElementById("admin-tout-filtre");
+  toutFiltre.hidden = !filtrees.length || filtrees.every((q) => admin.selection.has(q.id));
+  toutFiltre.textContent = `Sélectionner les ${filtrees.length} questions filtrées`;
+
+  const casePage = document.getElementById("admin-choix-page");
+  const cochees = admin.pageCourante.filter((q) => admin.selection.has(q.id)).length;
+  casePage.checked = cochees > 0 && cochees === admin.pageCourante.length;
+  casePage.indeterminate = cochees > 0 && cochees < admin.pageCourante.length;
+}
+
+/* « libelle » : participe au singulier (« activée », « passée en facile ») ;
+   accordé ici au nombre de questions. */
+async function appliquerLotAdmin(modification, libelle) {
+  const ids = [...admin.selection];
+  try {
+    await api("/admin/questions/lot", { method: "POST", body: JSON.stringify({ ids, ...modification }) });
+  } catch (erreur) {
+    toast(erreur.message, "erreur");
+    return;
+  }
+  const choisies = new Set(ids);
+  for (const q of admin.questions) {
+    if (!choisies.has(q.id)) continue;
+    if ("actif" in modification) q.actif = modification.actif;
+    if ("difficulte" in modification) q.difficulte = modification.difficulte;
+  }
+  const pluriel = ids.length > 1;
+  const accorde = pluriel ? libelle.replace(/^(\S+)/, "$1s") : libelle;
+  toast(`${ids.length} question${pluriel ? "s" : ""} ${accorde}.`, "succes");
+  admin.selection.clear();
+  afficherStatsAdmin();
+  afficherAdmin();
+}
+
+function initActionsAdmin() {
+  document.getElementById("admin-choix-page").addEventListener("change", (evenement) => {
+    for (const q of admin.pageCourante) {
+      if (evenement.target.checked) admin.selection.add(q.id);
+      else admin.selection.delete(q.id);
+    }
+    afficherAdmin();
+  });
+  document.querySelector('[data-lot="activer"]').addEventListener("click",
+    () => appliquerLotAdmin({ actif: true }, "activée"));
+  document.querySelector('[data-lot="desactiver"]').addEventListener("click",
+    () => appliquerLotAdmin({ actif: false }, "désactivée"));
+  const difficulte = document.getElementById("admin-lot-difficulte");
+  difficulte.addEventListener("change", () => {
+    if (!difficulte.value) return;
+    const libelle = difficulte.options[difficulte.selectedIndex].text.toLowerCase();
+    appliquerLotAdmin({ difficulte: Number(difficulte.value) }, `passée en ${libelle}`);
+    difficulte.value = "";
+  });
+  document.getElementById("admin-tout-filtre").addEventListener("click", () => {
+    (admin.listeFiltree || []).forEach((q) => admin.selection.add(q.id));
+    afficherAdmin();
+  });
+  document.getElementById("admin-vider-selection").addEventListener("click", () => {
+    admin.selection.clear();
+    afficherAdmin();
+  });
 }
 
 function afficherPaginationAdmin(pages) {
@@ -1719,6 +1812,7 @@ async function chargerAdmin() {
   }
   initFiltresAdmin();
   initTriAdmin();
+  initActionsAdmin();
   afficherStatsAdmin();
   afficherAdmin();
 }
