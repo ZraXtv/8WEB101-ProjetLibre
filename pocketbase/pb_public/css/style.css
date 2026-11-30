@@ -453,6 +453,9 @@ main {
 }
 
 .etiquette.pret { background: var(--vert-100); color: var(--vert-500); }
+.etiquettes { display: inline-flex; gap: 0.3rem; flex-wrap: wrap; }
+.etiquette, .carte-mode-jouer { white-space: nowrap; }
+.etiquette.coefficient { background: var(--accent-100); color: var(--accent); }
 .etiquette.vide { background: var(--accent-100); color: var(--accent); }
 
 .choix-difficulte {

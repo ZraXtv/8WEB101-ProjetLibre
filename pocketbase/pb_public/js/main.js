@@ -289,13 +289,19 @@ async function initAccueil() {
     // Les modèles ont leurs propres mauvaises réponses : une seule question
     // suffit pour jouer.
     const pret = infos.questions >= 1;
-    let etiquette = `${infos.questions} question${infos.questions > 1 ? "s" : ""}`;
-    if (infos.coefficient > 1) {
-      etiquette += ` · points ×${String(infos.coefficient).replace(".", ",")}`;
+    const etiquettes = el("span", "etiquettes");
+    etiquettes.appendChild(el("span", `etiquette ${pret ? "pret" : "vide"}`,
+      pret ? `${infos.questions} question${infos.questions > 1 ? "s" : ""}` : "bientôt disponible"));
+    // Coefficient dans sa propre pastille : collé au nombre de questions, le
+    // texte ne tenait plus sur une ligne avec quatre cartes côte à côte.
+    if (pret && infos.coefficient > 1) {
+      const coefficient = String(infos.coefficient).replace(".", ",");
+      const pastille = el("span", "etiquette coefficient", `×${coefficient}`);
+      pastille.title = `Points multipliés par ${coefficient}`;
+      etiquettes.appendChild(pastille);
     }
-    pied.appendChild(el("span", `etiquette ${pret ? "pret" : "vide"}`,
-      pret ? etiquette : "bientôt disponible"));
-    pied.appendChild(el("span", null, pret ? "Jouer →" : ""));
+    pied.appendChild(etiquettes);
+    pied.appendChild(el("span", "carte-mode-jouer", pret ? "Jouer →" : ""));
     carte.appendChild(pied);
 
     carte.disabled = !pret;
