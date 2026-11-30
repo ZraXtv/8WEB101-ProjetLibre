@@ -249,13 +249,11 @@ main {
   to { transform: rotate(80deg); }
 }
 
-/* Puis la barre de navigation prend feu : une rangée de flammes monte du
-   bas de l'en-tête, derrière les liens. */
+/* Puis la voiture laisse derrière elle deux traces de feu au ras du sol,
+   celles de ses pneus, derrière les liens de la barre. */
 .nav-contenu { position: relative; z-index: 1; }
 
-/* Le feu s'allume au passage de la voiture (chaque flamme a son retard,
-   --a, calculé en JavaScript) et s'éteint lentement quand la souris quitte
-   le logo. */
+/* Le feu s'éteint lentement quand la souris quitte le logo. */
 .flammes {
   position: absolute;
   inset: 0;
@@ -269,58 +267,75 @@ main {
 
 .site-header { transition: box-shadow 1.4s ease, border-color 1.4s ease; }
 
-/* Une flamme : une goutte tournée pointe en haut (::before, rouge-orangé)
-   avec un cœur plus petit et plus clair (::after). Le <span> porte le
-   mouvement ; les deux couches portent la forme. */
-.flamme {
+/* Un sillon de feu : il se dessine de gauche à droite juste derrière la
+   voiture (début et durée, --trace-debut et --trace-duree, calculés en
+   JavaScript). Le second, plus loin du regard, est plus fin et plus pâle. */
+.sillon {
   position: absolute;
-  bottom: -18px;
-  left: var(--x);
-  width: var(--l);
-  height: var(--h);
-  margin-left: calc(var(--l) / -2);
+  left: 0;
+  right: 0;
+  height: 34px;
+  clip-path: inset(0 100% 0 0);
+}
+
+.sillon-avant { bottom: 1px; }
+
+.sillon-arriere {
+  bottom: 17px;
+  opacity: 0.7;
+  transform: scaleY(0.6);
   transform-origin: 50% 100%;
 }
 
-/* « allume » en second : jusqu'au passage de la voiture, la flamme reste
-   invisible (opacité 0, maintenue par « both »), puis elle brûle. */
-.site-header.en-feu .flamme {
-  animation:
-    flamboie var(--d) ease-in-out var(--r) infinite alternate,
-    allume 0.2s ease-out var(--a) both;
+.site-header.en-feu .sillon {
+  animation: dessine-sillon var(--trace-duree) linear var(--trace-debut) both;
 }
 
-@keyframes allume {
-  from { opacity: 0; filter: brightness(1.8); }
-  to { opacity: 1; filter: brightness(1); }
+@keyframes dessine-sillon {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
 }
 
-.flamme::before,
-.flamme::after {
+/* Cœur du sillon : une bande chauffée à blanc, avec sa lueur. */
+.sillon::before {
   content: "";
   position: absolute;
-  left: 50%;
+  left: 0;
+  right: 0;
   bottom: 0;
-  border-radius: 50% 0 50% 50%;
-  transform: translateX(-50%) rotate(-45deg) skew(-8deg, -8deg);
-  transform-origin: 50% 50%;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #ffb02e, #fff3b0 30%, #ffe066 60%, #fff3b0);
+  box-shadow: 0 0 6px 2px rgba(255, 170, 40, 0.95), 0 0 18px 6px rgba(255, 80, 20, 0.55);
+  animation: braiser 0.18s ease-in-out infinite alternate;
 }
 
-.flamme::before {
-  width: calc(var(--l) * 0.8);
-  height: calc(var(--l) * 0.8);
-  bottom: calc(var(--h) * 0.18);
-  background: radial-gradient(circle at 70% 30%, #ffb02e 0%, #ff6a1a 45%, #d4260f 80%);
-  filter: blur(1.5px);
-  box-shadow: 0 0 18px rgba(255, 90, 20, 0.6);
+@keyframes braiser {
+  from { filter: brightness(1); }
+  to { filter: brightness(1.35); }
 }
 
-.flamme::after {
-  width: calc(var(--l) * 0.42);
-  height: calc(var(--l) * 0.42);
-  bottom: calc(var(--h) * 0.14);
-  background: radial-gradient(circle at 65% 35%, #fffbe0 0%, #ffe14d 55%, #ffb02e 100%);
-  filter: blur(1px);
+/* Flammèches couchées vers l'arrière par la vitesse : penchées à gauche
+   (skewX autour de leur base), elles ondulent en s'étirant. */
+.flammeche {
+  position: absolute;
+  bottom: 2px;
+  left: var(--x);
+  width: var(--l);
+  height: var(--h);
+  border-radius: 70% 30% 20% 20% / 100% 90% 10% 10%;
+  background: radial-gradient(ellipse 70% 100% at 65% 100%,
+    #fffbe0 0%, #ffd23f 20%, #ff8a1f 42%, rgba(232, 54, 26, 0.7) 62%, rgba(200, 20, 10, 0) 85%);
+  filter: blur(0.8px);
+  transform-origin: 50% 100%;
+  transform: skewX(55deg);
+  animation: leche var(--d) ease-in-out var(--r) infinite alternate;
+}
+
+@keyframes leche {
+  0% { transform: skewX(50deg) scaleY(0.6); opacity: 0.75; }
+  50% { transform: skewX(62deg) scaleY(1.2); opacity: 1; }
+  100% { transform: skewX(54deg) scaleY(0.85); opacity: 0.85; }
 }
 
 .braise {
@@ -404,12 +419,6 @@ main {
 .site-header.en-feu {
   border-bottom-color: #ff8a1f;
   box-shadow: 0 10px 40px -8px rgba(255, 110, 20, 0.75);
-}
-
-@keyframes flamboie {
-  0% { transform: scale(1, 0.82) skewX(-4deg); opacity: 0.85; }
-  50% { transform: scale(0.88, 1.12) translateY(-6px) skewX(3deg); opacity: 1; }
-  100% { transform: scale(1.05, 0.95) translateY(-2px) skewX(-2deg); opacity: 0.9; }
 }
 
 .logo-text {

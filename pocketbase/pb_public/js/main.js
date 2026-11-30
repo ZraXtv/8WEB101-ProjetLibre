@@ -1504,11 +1504,14 @@ function programmerTraineeDeFeu(entete, foyer) {
   const largeur = entete.clientWidth;
   const { traverseeS, voiturePx } = EASTER_EGG;
   const passage = (fraction) => (traverseeS * (fraction * largeur + voiturePx)) / (largeur + voiturePx);
-  foyer.querySelectorAll(".flamme, .braise").forEach((element) => {
-    const fraction = Number(element.dataset.x);
-    // Flammes : juste derrière le pare-chocs arrière ; braises : un peu après.
-    const retard = element.classList.contains("braise") ? Math.random() * 1.5 : -0.08;
-    element.style.setProperty("--a", `${Math.max(0, passage(fraction) + retard).toFixed(2)}s`);
+  // Les sillons se dessinent du bord gauche (passage de l'arrière en 0) au
+  // bord droit (passage en 1), à la vitesse de la voiture.
+  entete.style.setProperty("--trace-debut", `${Math.max(0, passage(0) - 0.03).toFixed(3)}s`);
+  entete.style.setProperty("--trace-duree", `${(passage(1) - passage(0)).toFixed(3)}s`);
+  // Les braises s'envolent un peu après le passage de la voiture.
+  foyer.querySelectorAll(".braise").forEach((braise) => {
+    const retard = passage(Number(braise.dataset.x)) + Math.random() * 1.5;
+    braise.style.setProperty("--a", `${retard.toFixed(2)}s`);
   });
 }
 
@@ -1725,22 +1728,28 @@ function creerFlammes(entete) {
   if (foyer) return foyer;
   foyer = el("div", "flammes");
   foyer.setAttribute("aria-hidden", "true");
-  const nombre = 36;
-  for (let i = 0; i < nombre; i++) {
-    const flamme = el("span", "flamme");
-    const hasard = (min, max) => min + Math.random() * (max - min);
-    flamme.dataset.x = String((i + hasard(0.2, 0.8)) / nombre);
-    flamme.style.setProperty("--x", `${Number(flamme.dataset.x) * 100}%`);
-    flamme.style.setProperty("--l", `${hasard(34, 70)}px`);
-    flamme.style.setProperty("--h", `${hasard(48, 96)}px`);
-    flamme.style.setProperty("--d", `${hasard(0.5, 1.1)}s`);
-    flamme.style.setProperty("--r", `${-hasard(0, 1)}s`);
-    foyer.appendChild(flamme);
+  const hasard = (min, max) => min + Math.random() * (max - min);
+  // Deux sillons, un par rangée de pneus, couverts de flammèches couchées
+  // par la vitesse. Chaque flammèche a sa taille et son rythme.
+  for (const cote of ["arriere", "avant"]) {
+    const sillon = el("div", `sillon sillon-${cote}`);
+    const nombre = 44;
+    for (let i = 0; i < nombre; i++) {
+      const flammeche = el("span", "flammeche");
+      flammeche.style.setProperty("--x", `${((i + hasard(0, 1)) / nombre) * 100}%`);
+      // Quelques grandes langues parmi des flammèches plus basses.
+      const grande = Math.random() < 0.25;
+      flammeche.style.setProperty("--l", `${grande ? hasard(34, 54) : hasard(18, 32)}px`);
+      flammeche.style.setProperty("--h", `${grande ? hasard(26, 38) : hasard(10, 20)}px`);
+      flammeche.style.setProperty("--d", `${hasard(0.18, 0.4)}s`);
+      flammeche.style.setProperty("--r", `${-hasard(0, 0.4)}s`);
+      sillon.appendChild(flammeche);
+    }
+    foyer.appendChild(sillon);
   }
   // Braises : de petites étincelles qui montent en dérivant et s'éteignent.
   for (let i = 0; i < 24; i++) {
     const braise = el("span", "braise");
-    const hasard = (min, max) => min + Math.random() * (max - min);
     braise.dataset.x = String(hasard(0, 1));
     braise.style.setProperty("--x", `${Number(braise.dataset.x) * 100}%`);
     braise.style.setProperty("--dx", `${hasard(-30, 30)}px`);
@@ -1748,7 +1757,7 @@ function creerFlammes(entete) {
     braise.style.setProperty("--r", `${-hasard(0, 2.6)}s`);
     foyer.appendChild(braise);
   }
-  // En premier : les flammes passent derrière le contenu de la barre. La
+  // En premier : le feu passe derrière le contenu de la barre. La
   // voiture, elle, passe devant (elle ne cache les liens qu'un instant).
   entete.insertBefore(foyer, entete.firstChild);
   entete.appendChild(creerVoiture());
