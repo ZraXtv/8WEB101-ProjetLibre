@@ -174,6 +174,14 @@ courbe de progression ; le résultat final se lit en bonnes réponses (7 / 10).
 Les 34 termes sont dans `donnees/terminologie.json` (`reponse`,
 `definition`, `difficulte`), chargés par la migration `1790000013`.
 
+### Sons
+
+Chaque réponse validée joue un petit son : deux notes qui montent pour une
+bonne réponse, deux notes graves pour une erreur ou un temps écoulé. Ils
+sont synthétisés par le navigateur (Web Audio), sans fichier audio. Le
+bouton 🔊 / 🔇 à côté du mode sombre les coupe ; le réglage est gardé dans
+le navigateur.
+
 ### Fiche des marques
 
 Après chaque logo, le jeu affiche la fiche de la marque : année de
