@@ -278,6 +278,40 @@ main {
   clip-path: inset(0 100% 0 0);
 }
 
+/* Le feu ne commence pas par un mur vertical : il apparaît en fondu sur
+   160 px à partir du point de départ (--depart-feu, posé en JavaScript),
+   comme s'il prenait à partir des pneus. */
+.sillon {
+  -webkit-mask-image: linear-gradient(to right,
+    transparent var(--depart-feu, 0px), #000 calc(var(--depart-feu, 0px) + 160px));
+  mask-image: linear-gradient(to right,
+    transparent var(--depart-feu, 0px), #000 calc(var(--depart-feu, 0px) + 160px));
+}
+
+/* Éclair d'allumage : une boule de lumière qui éclate au point de départ au
+   moment où la voiture part, puis s'évanouit. */
+.eclair-depart {
+  position: absolute;
+  left: var(--depart-feu, 0px);
+  bottom: -18px;
+  width: 170px;
+  height: 80px;
+  margin-left: -60px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 40% 70%,
+    rgba(255, 248, 210, 0.95) 0%, rgba(255, 190, 60, 0.75) 28%, rgba(255, 90, 20, 0.35) 55%, transparent 72%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.eclair-depart.actif { animation: eclair-depart 0.65s ease-out forwards; }
+
+@keyframes eclair-depart {
+  0% { transform: scale(0.3); opacity: 1; }
+  25% { transform: scale(1.1); opacity: 1; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+
 .sillon-avant { bottom: 1px; }
 
 .sillon-arriere {

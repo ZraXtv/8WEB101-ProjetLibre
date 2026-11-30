@@ -2165,6 +2165,11 @@ function animerVoiture(entete) {
   let image = 0;
 
   sillons.forEach((sillon) => { sillon.style.clipPath = "inset(0 100% 0 0)"; });
+  // Point de départ du feu, pour le fondu des sillons et l'éclair d'allumage.
+  entete.style.setProperty("--depart-feu", `${departFeu.toFixed(1)}px`);
+  const eclair = entete.querySelector(".eclair-depart");
+  if (eclair) eclair.classList.remove("actif");
+  let allume = false;
   voiture.style.opacity = "1";
 
   const etape = (maintenant) => {
@@ -2181,6 +2186,11 @@ function animerVoiture(entete) {
     }
     // Traces de feu : de l'endroit du départ jusqu'à l'arrière de la voiture.
     if (t >= driftS) {
+      // Éclair d'allumage au moment où la voiture part.
+      if (!allume && eclair) {
+        allume = true;
+        eclair.classList.add("actif");
+      }
       const arriere = Math.min(largeur, Math.max(departFeu, p.x + 4));
       const clip = `inset(0 ${(largeur - arriere).toFixed(1)}px 0 ${departFeu.toFixed(1)}px)`;
       sillons.forEach((sillon) => { sillon.style.clipPath = clip; });
@@ -2703,6 +2713,8 @@ function creerFlammes(entete) {
     }
     foyer.appendChild(sillon);
   }
+  // Éclair d'allumage, au point de départ du feu.
+  foyer.appendChild(el("span", "eclair-depart"));
   // Braises : de petites étincelles qui montent en dérivant et s'éteignent.
   for (let i = 0; i < 24; i++) {
     const braise = el("span", "braise");
