@@ -1581,8 +1581,10 @@ function contexteAudioPret() {
 
 // Moments clés de la traversée, en secondes depuis le départ de la voiture.
 const SON_SUPRA = {
+  rupteur: 0.77,        // le régime bute sur le rupteur jusqu'au passage de vitesse
   passageVitesse: 0.95, // levée de pied puis passage de la seconde
   fin: 2.3,             // le son s'éteint après la sortie de la voiture
+  crissement: 0.7,      // durée du crissement des pneus au démarrage (burn)
   // Coups de feu à l'échappement : au passage de vitesse, puis à la sortie.
   petarades: [0.99, 1.07, 1.19, 1.5, 1.58, 1.72],
 };
@@ -1597,8 +1599,38 @@ function bruitBlanc(contexte, duree) {
   return source;
 }
 
-/** Soupape de décharge au passage de vitesse, puis pétarades. */
+/** Crissement des pneus au démarrage, soupape de décharge au passage de
+    vitesse, puis pétarades. */
 function jouerBruitsSupra(contexte, t0, sortie) {
+  // Crissement : bruit filtré sur deux bandes aiguës, qui vibre (les pneus
+  // accrochent et décrochent) une vingtaine de fois par seconde.
+  const duree = SON_SUPRA.crissement;
+  const pneus = bruitBlanc(contexte, duree + 0.1);
+  const vibration = contexte.createGain();
+  vibration.gain.value = 0.6;
+  const lfo = contexte.createOscillator();
+  lfo.frequency.value = 22;
+  const amplitudeLfo = contexte.createGain();
+  amplitudeLfo.gain.value = 0.4;
+  lfo.connect(amplitudeLfo).connect(vibration.gain);
+  lfo.start(t0);
+  lfo.stop(t0 + duree + 0.1);
+  const gainPneus = contexte.createGain();
+  gainPneus.gain.setValueAtTime(0.0001, t0);
+  gainPneus.gain.exponentialRampToValueAtTime(0.11, t0 + 0.06);
+  gainPneus.gain.setValueAtTime(0.11, t0 + duree * 0.7);
+  gainPneus.gain.exponentialRampToValueAtTime(0.0001, t0 + duree);
+  for (const [frequence, q] of [[2800, 7], [3600, 9]]) {
+    const bande = contexte.createBiquadFilter();
+    bande.type = "bandpass";
+    bande.frequency.setValueAtTime(frequence, t0);
+    bande.frequency.linearRampToValueAtTime(frequence * 0.9, t0 + duree);
+    bande.Q.value = q;
+    pneus.connect(bande).connect(vibration);
+  }
+  vibration.connect(gainPneus).connect(sortie);
+  pneus.start(t0);
+
   // « Pschit » : souffle filtré qui retombe.
   const souffle = bruitBlanc(contexte, 0.35);
   const filtreSouffle = contexte.createBiquadFilter();
@@ -1667,7 +1699,7 @@ function courbeSaturation(k) {
     Fréquence d'allumage = régime / 20 (3 explosions par tour). Renvoie le
     nœud de sortie (panoramique), pour y brancher les autres bruits. */
 function jouerMoteurSupra(contexte, t0) {
-  const { passageVitesse, fin } = SON_SUPRA;
+  const { rupteur, passageVitesse, fin } = SON_SUPRA;
   const traversee = EASTER_EGG.traverseeS;
   const frequence = (tours) => tours / 20;
 
@@ -1689,7 +1721,21 @@ function jouerMoteurSupra(contexte, t0) {
   volume.gain.exponentialRampToValueAtTime(0.17, t0 + passageVitesse + 0.2);
   volume.gain.setValueAtTime(0.17, t0 + traversee);
   volume.gain.exponentialRampToValueAtTime(0.0001, t0 + fin);
-  volume.connect(panoramique);
+  // Rupteur : le son est haché (coupures d'allumage, 15 par seconde) tant
+  // que le régime bute en haut, juste avant le passage de vitesse.
+  const coupure = contexte.createGain();
+  coupure.gain.value = 1;
+  const hacheur = contexte.createOscillator();
+  hacheur.type = "square";
+  hacheur.frequency.value = 15;
+  const profondeur = contexte.createGain();
+  profondeur.gain.setValueAtTime(0, t0);
+  profondeur.gain.setValueAtTime(0.45, t0 + rupteur);
+  profondeur.gain.setValueAtTime(0, t0 + passageVitesse);
+  hacheur.connect(profondeur).connect(coupure.gain);
+  hacheur.start(t0);
+  hacheur.stop(t0 + fin);
+  volume.connect(coupure).connect(panoramique);
 
   // Le filtre s'ouvre avec les tours : plus aigu et plus agressif en haut.
   const filtre = contexte.createBiquadFilter();
@@ -1710,7 +1756,8 @@ function jouerMoteurSupra(contexte, t0) {
   // remontée à 7 000, puis le son baisse en s'éloignant.
   const regime = (parametre, facteur) => {
     parametre.setValueAtTime(frequence(2800) * facteur, t0);
-    parametre.exponentialRampToValueAtTime(frequence(7400) * facteur, t0 + passageVitesse);
+    parametre.exponentialRampToValueAtTime(frequence(7400) * facteur, t0 + rupteur);
+    parametre.setValueAtTime(frequence(7400) * facteur, t0 + passageVitesse);
     parametre.exponentialRampToValueAtTime(frequence(5200) * facteur, t0 + passageVitesse + 0.1);
     parametre.exponentialRampToValueAtTime(frequence(7000) * facteur, t0 + traversee);
     parametre.exponentialRampToValueAtTime(frequence(6000) * facteur, t0 + fin);
