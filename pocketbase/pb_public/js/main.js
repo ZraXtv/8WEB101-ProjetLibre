@@ -1522,9 +1522,36 @@ function creerFlammes(entete) {
     braise.style.setProperty("--r", `${-hasard(0, 2.6)}s`);
     foyer.appendChild(braise);
   }
-  // En premier : les flammes passent derrière le contenu de la barre.
+  // En premier : les flammes passent derrière le contenu de la barre. La
+  // voiture, elle, passe devant (elle ne cache les liens qu'un instant).
   entete.insertBefore(foyer, entete.firstChild);
+  entete.appendChild(creerVoiture());
   return foyer;
+}
+
+/** Coupé sportif (dessin générique) tourné vers la droite, en SVG. */
+function creerVoiture() {
+  const voiture = noeudSvg("svg", { viewBox: "0 0 120 44", width: 96, height: 35 }, "voiture-feu");
+  // Carrosserie basse en coin, puis la vitre.
+  voiture.appendChild(noeudSvg("path", {
+    d: "M6 30 Q8 22 22 20 L42 12 Q50 8 64 8 L78 9 Q88 10 96 18 L110 21 Q116 22 116 28 "
+      + "L116 32 Q116 34 113 34 L8 34 Q5 34 6 30 Z",
+  }, "voiture-caisse"));
+  voiture.appendChild(noeudSvg("path", { d: "M47 17 Q52 12 62 12 L74 12.5 Q80 13.5 85 17.5 Z" }, "voiture-vitre"));
+  // Feu arrière et phare.
+  voiture.appendChild(noeudSvg("rect", { x: 5, y: 24, width: 5, height: 3, rx: 1 }, "voiture-feu-arriere"));
+  voiture.appendChild(noeudSvg("rect", { x: 109, y: 23, width: 6, height: 3, rx: 1.2 }, "voiture-phare"));
+  // Roues.
+  for (const x of [30, 94]) {
+    voiture.appendChild(noeudSvg("circle", { cx: x, cy: 34, r: 7.5 }, "voiture-pneu"));
+    voiture.appendChild(noeudSvg("circle", { cx: x, cy: 34, r: 3.2 }, "voiture-jante"));
+  }
+  // La piste coupe ce qui dépasse : sortie à droite, la voiture ne doit pas
+  // faire défiler la page horizontalement.
+  const piste = el("div", "piste-voiture");
+  piste.setAttribute("aria-hidden", "true");
+  piste.appendChild(voiture);
+  return piste;
 }
 
 function initLogoEnFeu() {

@@ -333,6 +333,40 @@ main {
   to { transform: translate(var(--dx), -78px) scale(0.3); opacity: 0; }
 }
 
+/* La voiture : elle entre par la gauche, au ras du bas de la barre, et la
+   traverse jusqu'à sortir à droite. */
+.piste-voiture {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.voiture-feu {
+  position: absolute;
+  bottom: 2px;
+  left: 0;
+  opacity: 0;
+  transform: translateX(-100%);
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
+}
+
+.site-header.en-feu .voiture-feu { animation: traversee 1.6s linear both; }
+
+@keyframes traversee {
+  from { transform: translateX(-100%); opacity: 1; }
+  99% { opacity: 1; }
+  to { transform: translateX(100vw); opacity: 0; }
+}
+
+.voiture-caisse { fill: var(--accent); }
+.voiture-vitre { fill: #1d2733; opacity: 0.85; }
+.voiture-pneu { fill: #111; }
+.voiture-jante { fill: #c9ced4; }
+.voiture-phare { fill: #fff6c2; }
+.voiture-feu-arriere { fill: #ff2b2b; }
+
 /* La lueur du feu déborde sous la barre. */
 .site-header.en-feu {
   border-bottom-color: #ff8a1f;
