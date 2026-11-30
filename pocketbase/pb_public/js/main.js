@@ -512,7 +512,7 @@ async function repondre(choix, zonePropositions, carte) {
 
   const boutons = el("div", "retour-actions");
 
-  const suite = el("button", "btn btn-primary",
+  const suite = el("button", "btn btn-primary btn-suite",
     resultat.terminee ? "Voir le résultat" : "Question suivante");
   suite.type = "button";
   suite.addEventListener("click", async () => {
@@ -671,7 +671,8 @@ function raccourcisJeu(evenement) {
 
   // Entrée sur un bouton déjà sélectionné : le navigateur le déclenche seul.
   if (evenement.key === "Enter" && !(cible instanceof HTMLButtonElement || cible instanceof HTMLAnchorElement)) {
-    const suite = zone.querySelector(".retour-reponse .btn");
+    // Le bouton « Question suivante », pas « Réviser en 3D » placé avant lui.
+    const suite = zone.querySelector(".retour-reponse .btn-suite");
     if (suite && !suite.disabled) {
       evenement.preventDefault();
       suite.click();
