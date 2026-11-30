@@ -66,6 +66,21 @@ Il y a deux sortes de comptes :
   joueur → champ `role` → `admin`. Un joueur ne peut pas se donner ce rôle
   lui-même (règles d'accès de la collection).
 
+La page « Admin » du site a deux onglets :
+
+- **Questions** : recherche (sans tenir compte des accents), filtres par
+  épreuve, état et difficulté, tri en cliquant sur les en-têtes,
+  pagination par 50. Pour chaque question, le nombre de fois où elle a été
+  posée et son taux de réussite ; une pastille signale celles qui semblent
+  mal calibrées (réussies à 85 % ou plus mais pas en Facile, à 25 % ou
+  moins mais pas en Difficile, dès 5 réponses). Cases à cocher et actions
+  groupées : activer, désactiver, changer la difficulté de toute la
+  sélection, éventuellement sur tout le filtre.
+- **Joueurs** (`admin.html#joueurs`) : les comptes avec leur région, leur
+  rôle, leur nombre de parties, leur meilleur score et leur dernière
+  partie, avec recherche et tri. Lecture seule : les rôles se changent dans
+  le tableau de bord.
+
 ## Structure
 
 ```
@@ -305,10 +320,11 @@ obtenu est envoyé dans l'en-tête `Authorization`. Le jeu a sa propre API :
 | GET | `/api/quiz/ma-progression` | Score de chaque partie terminée, pour la courbe |
 | GET | `/api/quiz/mes-badges` | Badges par marque et progression vers le palier suivant |
 | GET | `/api/quiz/mes-badges/<id>/logo` | Logo d'un badge (marque déjà trouvée) |
-| GET | `/api/quiz/admin/questions` | Lister les questions (admin) |
+| GET | `/api/quiz/admin/questions` | Lister les questions, avec leurs réponses et réussites (admin) |
 | PATCH | `/api/quiz/admin/questions/<id>` | Activer ou recalibrer une question (admin) |
+| POST | `/api/quiz/admin/questions/lot` | Activer, désactiver ou recalibrer plusieurs questions (admin) |
 | GET | `/api/quiz/admin/questions/<id>/image` | Vignette d'une question (admin) |
-| GET | `/api/quiz/admin/utilisateurs` | Lister les comptes (admin) |
+| GET | `/api/quiz/admin/utilisateurs` | Lister les comptes, avec parties et meilleur score (admin) |
 
 ## Sécurité
 
