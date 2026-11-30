@@ -1354,14 +1354,75 @@ function initFormulaireRegion(utilisateur) {
 
 /* Les images ne sont pas publiques (leur nom donnerait la réponse) : la
    vignette est téléchargée avec le jeton d'administrateur, puis affichée. */
+/** Vrai si la vignette est chargée, ou s'il est inutile de réessayer. */
 async function chargerVignette(image, questionId) {
   try {
     const reponse = await fetch(`${SERVEUR}/api/quiz/admin/questions/${questionId}/image`, {
       headers: { Authorization: lireJeton() },
     });
-    if (!reponse.ok) return;
+    if (reponse.status === 429) return false;
+    if (!reponse.ok) return true;
     image.src = URL.createObjectURL(await reponse.blob());
   } catch { /* vignette absente, la ligne reste utilisable */ }
+  return true;
+}
+
+/* Plus d'un millier de questions : charger toutes les vignettes d'un coup
+   envoyait autant de requêtes, au-delà de la limite de l'API (429). Chaque
+   vignette n'est donc demandée que si sa ligne reste à l'écran, six à la
+   fois au plus ; une vignette déjà sortie de l'écran quand vient son tour attend
+   qu'on y revienne, et une réponse 429 est retentée un peu plus tard. */
+const vignettes = { visibles: new Set(), file: [], enCours: 0, observateur: null };
+
+function vignetteDifferee(image, questionId) {
+  image.dataset.question = questionId;
+  if (!("IntersectionObserver" in window)) {
+    chargerVignette(image, questionId);
+    return;
+  }
+  if (!vignettes.observateur) {
+    vignettes.observateur = new IntersectionObserver((entrees) => {
+      for (const entree of entrees) {
+        const image = entree.target;
+        if (!entree.isIntersecting) {
+          vignettes.visibles.delete(image);
+          continue;
+        }
+        vignettes.visibles.add(image);
+        // Seulement si la ligne reste à l'écran un quart de seconde : un
+        // défilement rapide ne demande pas les centaines de lignes traversées.
+        setTimeout(() => {
+          if (vignettes.visibles.has(image) && !vignettes.file.includes(image)) {
+            vignettes.file.push(image);
+            traiterFileVignettes();
+          }
+        }, 250);
+      }
+    }, { rootMargin: "300px 0px" });
+  }
+  vignettes.observateur.observe(image);
+}
+
+function traiterFileVignettes() {
+  while (vignettes.enCours < 6 && vignettes.file.length) {
+    const image = vignettes.file.shift();
+    if (!vignettes.visibles.has(image)) continue;
+    vignettes.enCours++;
+    chargerVignette(image, image.dataset.question).then((ok) => {
+      vignettes.enCours--;
+      if (ok) {
+        vignettes.observateur.unobserve(image);
+        vignettes.visibles.delete(image);
+      } else {
+        // Refusée (trop de requêtes) : nouvel essai dans deux secondes.
+        setTimeout(() => {
+          if (vignettes.visibles.has(image)) vignettes.file.push(image);
+          traiterFileVignettes();
+        }, 2000);
+      }
+      traiterFileVignettes();
+    });
+  }
 }
 
 async function chargerAdmin() {
@@ -1393,7 +1454,8 @@ async function chargerAdmin() {
     const vignette = el("img");
     vignette.alt = "";
     vignette.width = 64;
-    chargerVignette(vignette, question.id);
+    // Terminologie : pas d'image, pas de requête.
+    if (question.image) vignetteDifferee(vignette, question.id);
     celluleImage.appendChild(vignette);
     tr.appendChild(celluleImage);
 

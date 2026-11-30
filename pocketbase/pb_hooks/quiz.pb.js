@@ -471,6 +471,8 @@ routerAdd("GET", "/api/quiz/admin/questions", (e) => {
     actif: r.getBool("actif"),
     licence: r.getString("licence"),
     auteur: r.getString("auteur"),
+    // Les questions de terminologie n'ont pas d'image : pas de vignette.
+    image: !!r.getString("image"),
   })));
 });
 
