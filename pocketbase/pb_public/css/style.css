@@ -253,15 +253,26 @@ main {
    bas de l'en-tête, derrière les liens. */
 .nav-contenu { position: relative; z-index: 1; }
 
+/* Le feu prend vite en grandissant depuis le bas, et s'éteint lentement
+   quand la souris quitte le logo. */
 .flammes {
   position: absolute;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
   opacity: 0;
+  transform: scaleY(0.3);
+  transform-origin: 50% 100%;
+  transition: opacity 1.4s ease, transform 1.4s ease;
 }
 
-.site-header.en-feu .flammes { opacity: 1; }
+.site-header.en-feu .flammes {
+  opacity: 1;
+  transform: scaleY(1);
+  transition: opacity 0.3s ease, transform 0.6s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+.site-header { transition: box-shadow 1.4s ease, border-color 1.4s ease; }
 
 /* Une flamme : une goutte tournée pointe en haut (::before, rouge-orangé)
    avec un cœur plus petit et plus clair (::after). Le <span> porte le
