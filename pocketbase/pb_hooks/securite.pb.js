@@ -88,7 +88,9 @@ routerUse((e) => {
     let existe = !fichier.includes("..");
     if (existe) {
       try {
-        existe = !$os.stat(racine + fichier).isDir();
+        // Dossier sans barre finale (/anatomie) : PocketBase redirige vers
+        // /anatomie/ s'il contient une page d'accueil.
+        if ($os.stat(racine + fichier).isDir()) $os.stat(`${racine}${fichier}/index.html`);
       } catch (_) {
         existe = false;
       }
