@@ -727,6 +727,7 @@ main {
 }
 
 .astuce strong { font-weight: 700; }
+.fiche-sigle { font-style: italic; color: var(--texte-doux); }
 
 .credit-image {
   margin-top: 1rem;

@@ -402,9 +402,9 @@ function afficherQuestion(question) {
 
   // Place réservée au retour et au crédit : sans elle, la carte grandit à
   // chaque réponse puis rétrécit à la question suivante, et la page saute.
-  // Les modèles (astuce) et les pièces (explication) affichent un texte de
-  // plus : leur zone est plus haute.
-  const avecTexte = partie.mode === "modele" || partie.mode === "piece";
+  // Les logos (fiche de la marque), les modèles (astuce) et les pièces
+  // (explication) affichent un texte de plus : leur zone est plus haute.
+  const avecTexte = ["logo", "modele", "piece"].includes(partie.mode);
   const zoneRetour = el("div", `zone-retour${avecTexte ? " avec-astuce" : ""}`);
   // Rappel des raccourcis, visible seulement sur ordinateur.
   zoneRetour.appendChild(el("p", "retour-attente", "Touches 1 à 4 pour répondre, Entrée pour continuer."));
@@ -513,6 +513,19 @@ async function repondre(choix, zonePropositions, carte) {
   const zoneRetour = carte.querySelector(".zone-retour") || carte;
   zoneRetour.querySelector(".retour-attente")?.remove();
   zoneRetour.appendChild(retour);
+
+  // Logos : fiche de la marque, dans le même encadré que l'astuce des modèles.
+  if (resultat.infos) {
+    const { fondation, pays, sigle } = resultat.infos;
+    const fiche = el("p", "astuce fiche-marque");
+    fiche.appendChild(el("strong", null, `${resultat.bonneReponse} : `));
+    fiche.appendChild(document.createTextNode(`fondée en ${fondation} · ${pays}`));
+    if (sigle) {
+      fiche.appendChild(el("br"));
+      fiche.appendChild(el("span", "fiche-sigle", sigle));
+    }
+    zoneRetour.appendChild(fiche);
+  }
 
   // Pièces : à quoi sert la pièce, dans le même encadré que l'astuce des modèles.
   if (resultat.explication) {
