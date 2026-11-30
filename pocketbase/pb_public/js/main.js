@@ -1583,6 +1583,38 @@ function jouerSon(nom) {
   if (SONS[nom]) jouerNotes(SONS[nom]);
 }
 
+/* Bouton pour couper le son, à côté de celui du mode sombre. Créé ici plutôt
+   que dans chaque page HTML : toutes les pages l'ont d'un coup. */
+function initSon() {
+  const theme = document.getElementById("bascule-theme");
+  if (!theme) return;
+  const bouton = el("button", "bouton-icone");
+  bouton.type = "button";
+  bouton.id = "bascule-son";
+
+  const afficher = () => {
+    const coupe = sonCoupe();
+    bouton.textContent = coupe ? "🔇" : "🔊";
+    bouton.setAttribute("aria-pressed", String(coupe));
+    bouton.setAttribute("aria-label", coupe ? "Remettre le son" : "Couper le son");
+    bouton.title = coupe ? "Son coupé" : "Son activé";
+  };
+
+  bouton.addEventListener("click", () => {
+    const coupe = !sonCoupe();
+    try {
+      if (coupe) localStorage.setItem("son", "coupe");
+      else localStorage.removeItem("son");
+    } catch { /* navigation privée : le réglage ne survivra pas à la page */ }
+    afficher();
+    // Petit retour sonore quand on le remet.
+    if (!coupe) jouerSon("bonne");
+  });
+
+  afficher();
+  theme.before(bouton);
+}
+
 function initTheme() {
   const bouton = document.getElementById("bascule-theme");
   const racine = document.documentElement;
@@ -1660,6 +1692,7 @@ async function initEtatSession() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  initSon();
   initTheme();
   initMenuMobile();
 
