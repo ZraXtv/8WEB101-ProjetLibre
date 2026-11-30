@@ -386,6 +386,13 @@ main {
   to { transform: scaleX(1.15); opacity: 1; }
 }
 
+/* Pétarade : l'échappement crache une flamme trois fois plus longue. */
+.voiture-echappement.detonation {
+  animation: none;
+  transform: scale(3, 1.8);
+  filter: brightness(1.5) drop-shadow(0 0 4px #ffb02e);
+}
+
 .voiture-caisse { fill: var(--accent); }
 .voiture-vitre { fill: #1d2733; opacity: 0.85; }
 .voiture-pneu { fill: #111; }

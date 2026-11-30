@@ -1542,7 +1542,74 @@ function contexteAudioPret() {
 const SON_SUPRA = {
   passageVitesse: 0.95, // levée de pied puis passage de la seconde
   fin: 2.3,             // le son s'éteint après la sortie de la voiture
+  // Coups de feu à l'échappement : au passage de vitesse, puis à la sortie.
+  petarades: [0.99, 1.07, 1.19, 1.5, 1.58, 1.72],
 };
+
+/** Bruit blanc de « duree » secondes (souffle, claquements). */
+function bruitBlanc(contexte, duree) {
+  const tampon = contexte.createBuffer(1, Math.ceil(contexte.sampleRate * duree), contexte.sampleRate);
+  const donnees = tampon.getChannelData(0);
+  for (let i = 0; i < donnees.length; i++) donnees[i] = Math.random() * 2 - 1;
+  const source = contexte.createBufferSource();
+  source.buffer = tampon;
+  return source;
+}
+
+/** Soupape de décharge au passage de vitesse, puis pétarades. */
+function jouerBruitsSupra(contexte, t0, sortie) {
+  // « Pschit » : souffle filtré qui retombe.
+  const souffle = bruitBlanc(contexte, 0.35);
+  const filtreSouffle = contexte.createBiquadFilter();
+  filtreSouffle.type = "bandpass";
+  filtreSouffle.frequency.setValueAtTime(3200, t0 + SON_SUPRA.passageVitesse);
+  filtreSouffle.frequency.exponentialRampToValueAtTime(1400, t0 + SON_SUPRA.passageVitesse + 0.3);
+  filtreSouffle.Q.value = 0.9;
+  const gainSouffle = contexte.createGain();
+  gainSouffle.gain.setValueAtTime(0.0001, t0 + SON_SUPRA.passageVitesse);
+  gainSouffle.gain.exponentialRampToValueAtTime(0.09, t0 + SON_SUPRA.passageVitesse + 0.02);
+  gainSouffle.gain.exponentialRampToValueAtTime(0.0001, t0 + SON_SUPRA.passageVitesse + 0.33);
+  souffle.connect(filtreSouffle).connect(gainSouffle).connect(sortie);
+  souffle.start(t0 + SON_SUPRA.passageVitesse);
+
+  // Chaque pétarade : un claquement sec (bruit court, aigus) et une
+  // détonation grave qui retombe très vite.
+  for (const instant of SON_SUPRA.petarades) {
+    const t = t0 + instant;
+    const claquement = bruitBlanc(contexte, 0.06);
+    const filtreClaquement = contexte.createBiquadFilter();
+    filtreClaquement.type = "highpass";
+    filtreClaquement.frequency.value = 700;
+    const gainClaquement = contexte.createGain();
+    gainClaquement.gain.setValueAtTime(0.3, t);
+    gainClaquement.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    claquement.connect(filtreClaquement).connect(gainClaquement).connect(sortie);
+    claquement.start(t);
+
+    const coup = contexte.createOscillator();
+    coup.type = "sine";
+    coup.frequency.setValueAtTime(140, t);
+    coup.frequency.exponentialRampToValueAtTime(45, t + 0.1);
+    const gainCoup = contexte.createGain();
+    gainCoup.gain.setValueAtTime(0.35, t);
+    gainCoup.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+    coup.connect(gainCoup).connect(sortie);
+    coup.start(t);
+    coup.stop(t + 0.13);
+  }
+}
+
+/** Grosse flamme à l'échappement à chaque pétarade (avec ou sans son). */
+function programmerDetonations(entete) {
+  const echappement = entete.querySelector(".voiture-echappement");
+  if (!echappement) return;
+  for (const instant of SON_SUPRA.petarades) {
+    setTimeout(() => {
+      echappement.classList.add("detonation");
+      setTimeout(() => echappement.classList.remove("detonation"), 90);
+    }, instant * 1000);
+  }
+}
 
 /** Courbe de saturation (plus « k » est grand, plus le son est rugueux). */
 function courbeSaturation(k) {
@@ -1647,7 +1714,8 @@ function jouerMoteurSupra(contexte, t0) {
 function jouerSonSupra() {
   const contexte = contexteAudioPret();
   if (!contexte) return;
-  jouerMoteurSupra(contexte, contexte.currentTime + 0.02);
+  const t0 = contexte.currentTime + 0.02;
+  jouerBruitsSupra(contexte, t0, jouerMoteurSupra(contexte, t0));
 }
 
 /** Rangée de flammes au bas de l'en-tête, créée au premier embrasement.
@@ -1734,6 +1802,7 @@ function initLogoEnFeu() {
       programmerTraineeDeFeu(entete, creerFlammes(entete));
       entete.classList.add("en-feu");
       jouerSonSupra();
+      programmerDetonations(entete);
     }, EASTER_EGG.allumageMs);
   });
 
