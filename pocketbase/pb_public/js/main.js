@@ -855,7 +855,9 @@ async function initProfil(utilisateur) {
     const grille = el("div", "grille-stats");
     stats.parMode.forEach((ligne) => {
       const carte = el("div", "carte-stat");
-      carte.appendChild(el("div", "carte-stat-valeur", `${ligne.meilleur} pts`));
+      // Terminologie : pas de points, on montre le taux de réussite.
+      carte.appendChild(el("div", "carte-stat-valeur", MODES[ligne.mode]?.sansPoints
+        ? `${pourcentage(ligne.bonnes, ligne.posees)} %` : `${ligne.meilleur} pts`));
       carte.appendChild(el("div", "carte-stat-libelle",
         `${libelleMode(ligne.mode)} — ${pourcentage(ligne.bonnes, ligne.posees)} % sur ${ligne.parties} partie(s)`));
       grille.appendChild(carte);
@@ -880,7 +882,7 @@ async function initProfil(utilisateur) {
   stats.recentes.forEach((ligne) => {
     const tr = el("tr");
     tr.appendChild(el("td", null, libelleMode(ligne.mode)));
-    tr.appendChild(el("td", null, `${ligne.score} pts`));
+    tr.appendChild(el("td", null, MODES[ligne.mode]?.sansPoints ? "sans points" : `${ligne.score} pts`));
     tr.appendChild(el("td", null,
       `${ligne.bonnes_reponses}/${ligne.nb_questions}`));
     tr.appendChild(el("td", null, dateCourte(ligne.date_fin)));
