@@ -92,6 +92,17 @@ function melanger(liste) {
   return liste;
 }
 
+/** Fiche d'une marque (logos) : { fondation, pays, sigle? }, ou null. Elle
+    donne la réponse (le sigle surtout) : à n'envoyer qu'avec la correction. */
+function infosDe(question) {
+  try {
+    const infos = JSON.parse(toString(question.get("infos")) || "null");
+    return infos && infos.pays ? infos : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 /** Pièce de l'explorateur 3D liée à une question ({ modele, piece }), ou null. */
 function anatomieDe(question) {
   try {
@@ -217,7 +228,7 @@ module.exports = {
   MODES, DIFFICULTES, CONFUSIONS, NB_QUESTIONS, NB_PROPOSITIONS, POINTS_BASE, BONUS_RAPIDITE_MAX,
   DUREE_MAX_QUESTION_MS, TOLERANCE_RESEAU_MS, PALIERS_BADGES,
   palierAtteint, prochainPalier, bonnesParMarque,
-  erreur, joueur, estAdmin, melanger, anatomieDe, lienRevision, leurresDe, leurresParInitiale,
+  erreur, joueur, estAdmin, melanger, infosDe, anatomieDe, lienRevision, leurresDe, leurresParInitiale,
   propositionsDe, questionPublique,
   partieDe,
   questionCourante, lignes,

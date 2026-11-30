@@ -278,6 +278,7 @@ routerAdd("POST", "/api/quiz/parties/{id}/reponse", (e) => {
       bonneReponse,
       revision: q.lienRevision(question),
       explication: question.getString("explication") || null,
+      infos: q.infosDe(question),
       points,
       bonusRapidite: bonus,
       dureeMs,
