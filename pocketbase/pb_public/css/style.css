@@ -263,19 +263,46 @@ main {
 
 .site-header.en-feu .flammes { opacity: 1; }
 
+/* Une flamme : une goutte tournée pointe en haut (::before, rouge-orangé)
+   avec un cœur plus petit et plus clair (::after). Le <span> porte le
+   mouvement ; les deux couches portent la forme. */
 .flamme {
   position: absolute;
-  bottom: -14px;
+  bottom: -18px;
   left: var(--x);
   width: var(--l);
   height: var(--h);
   margin-left: calc(var(--l) / -2);
-  border-radius: 50% 50% 38% 38% / 65% 65% 35% 35%;
-  background: radial-gradient(ellipse at 50% 85%,
-    #fff6c2 0%, #ffd23f 22%, #ff8a1f 48%, #e8361a 72%, rgba(200, 20, 10, 0) 100%);
-  filter: blur(2px);
   transform-origin: 50% 100%;
   animation: flamboie var(--d) ease-in-out var(--r) infinite alternate;
+}
+
+.flamme::before,
+.flamme::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  border-radius: 50% 0 50% 50%;
+  transform: translateX(-50%) rotate(-45deg) skew(-8deg, -8deg);
+  transform-origin: 50% 50%;
+}
+
+.flamme::before {
+  width: calc(var(--l) * 0.8);
+  height: calc(var(--l) * 0.8);
+  bottom: calc(var(--h) * 0.18);
+  background: radial-gradient(circle at 70% 30%, #ffb02e 0%, #ff6a1a 45%, #d4260f 80%);
+  filter: blur(1.5px);
+  box-shadow: 0 0 18px rgba(255, 90, 20, 0.6);
+}
+
+.flamme::after {
+  width: calc(var(--l) * 0.42);
+  height: calc(var(--l) * 0.42);
+  bottom: calc(var(--h) * 0.14);
+  background: radial-gradient(circle at 65% 35%, #fffbe0 0%, #ffe14d 55%, #ffb02e 100%);
+  filter: blur(1px);
 }
 
 @keyframes flamboie {
