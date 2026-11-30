@@ -1665,7 +1665,7 @@ function chargerFichierSupra(contexte) {
 /** Joue l'enregistrement pendant la traversée, de gauche à droite, avec un
     fondu de sortie. */
 function jouerFichierSupra(contexte, tampon, t0) {
-  const traversee = (EASTER_EGG.driftS + EASTER_EGG.lancementS);
+  const traversee = SON_SUPRA.sortie;
   const duree = Math.min(tampon.duration - FICHIER_SUPRA.debutS, traversee + 1.2);
   const source = contexte.createBufferSource();
   source.buffer = tampon;
@@ -1696,13 +1696,18 @@ function contexteAudioPret() {
 
 // Moments clés de la traversée, en secondes depuis le départ de la voiture.
 const SON_SUPRA = {
-  rupteur: 0.77,        // le régime bute sur le rupteur jusqu'au passage de vitesse
-  passageVitesse: 0.95, // levée de pied puis passage de la seconde
-  fin: 2.3,             // le son s'éteint après la sortie de la voiture
-  crissement: 0.7,      // durée du crissement des pneus au démarrage (burn)
+  rupteur: 0.3,                                        // burn : le régime bute sur le rupteur
+  lancement: EASTER_EGG.driftS,                        // départ canon
+  sortie: EASTER_EGG.driftS + EASTER_EGG.lancementS,   // sortie à droite, pied levé
+  fin: EASTER_EGG.driftS + EASTER_EGG.lancementS + 0.8, // le son s'éteint
+  crissement: EASTER_EGG.driftS + 0.15,                // les pneus crissent pendant tout le burn
   echoTunnel: 0.45,     // part du son envoyée dans l'écho de tunnel (0 = sec)
-  // Coups de feu à l'échappement : au passage de vitesse, puis à la sortie.
-  petarades: [0.99, 1.07, 1.19, 1.5, 1.58, 1.72],
+  // « Pop and bang » pendant le burn, puis deux coups au lever de pied.
+  petarades: [
+    0.42, 0.58, 0.8, 1.02, 1.2, 1.45,
+    EASTER_EGG.driftS + EASTER_EGG.lancementS + 0.12,
+    EASTER_EGG.driftS + EASTER_EGG.lancementS + 0.25,
+  ],
 };
 
 /** Bruit blanc de « duree » secondes (souffle, claquements). */
@@ -1751,15 +1756,15 @@ function jouerBruitsSupra(contexte, t0, sortie) {
   const souffle = bruitBlanc(contexte, 0.35);
   const filtreSouffle = contexte.createBiquadFilter();
   filtreSouffle.type = "bandpass";
-  filtreSouffle.frequency.setValueAtTime(3200, t0 + SON_SUPRA.passageVitesse);
-  filtreSouffle.frequency.exponentialRampToValueAtTime(1400, t0 + SON_SUPRA.passageVitesse + 0.3);
+  filtreSouffle.frequency.setValueAtTime(3200, t0 + SON_SUPRA.sortie);
+  filtreSouffle.frequency.exponentialRampToValueAtTime(1400, t0 + SON_SUPRA.sortie + 0.3);
   filtreSouffle.Q.value = 0.9;
   const gainSouffle = contexte.createGain();
-  gainSouffle.gain.setValueAtTime(0.0001, t0 + SON_SUPRA.passageVitesse);
-  gainSouffle.gain.exponentialRampToValueAtTime(0.09, t0 + SON_SUPRA.passageVitesse + 0.02);
-  gainSouffle.gain.exponentialRampToValueAtTime(0.0001, t0 + SON_SUPRA.passageVitesse + 0.33);
+  gainSouffle.gain.setValueAtTime(0.0001, t0 + SON_SUPRA.sortie);
+  gainSouffle.gain.exponentialRampToValueAtTime(0.09, t0 + SON_SUPRA.sortie + 0.02);
+  gainSouffle.gain.exponentialRampToValueAtTime(0.0001, t0 + SON_SUPRA.sortie + 0.33);
   souffle.connect(filtreSouffle).connect(gainSouffle).connect(sortie);
-  souffle.start(t0 + SON_SUPRA.passageVitesse);
+  souffle.start(t0 + SON_SUPRA.sortie);
 
   // Pétarades enregistrées : un coup au hasard, un peu plus aigu ou plus
   // grave et plus ou moins fort à chaque fois.
@@ -1833,10 +1838,10 @@ function courbeSaturation(k) {
     s'éloignant. Interpolation exponentielle, comme un vrai moteur qui
     prend ses tours. */
 function regimeSupra(t) {
-  const { rupteur, passageVitesse, fin } = SON_SUPRA;
+  const { rupteur, lancement, sortie, fin } = SON_SUPRA;
   const points = [
-    [0, 2800], [rupteur, 7400], [passageVitesse, 7400],
-    [passageVitesse + 0.1, 5200], [(EASTER_EGG.driftS + EASTER_EGG.lancementS), 7000], [fin, 6000],
+    [0, 3800], [rupteur, 7300], [lancement, 7300],
+    [lancement + 0.06, 6300], [sortie, 8300], [fin, 6200],
   ];
   for (let i = 1; i < points.length; i++) {
     const [t1, r1] = points[i - 1];
@@ -1855,7 +1860,7 @@ function regimeSupra(t) {
     d'un 6 en ligne plutôt qu'un bourdonnement. */
 function genererMoteurSupra(contexte) {
   const taux = contexte.sampleRate;
-  const { rupteur, passageVitesse, fin } = SON_SUPRA;
+  const { rupteur, lancement, sortie, fin } = SON_SUPRA;
   const n = Math.ceil(taux * (fin + 0.05));
   const tampon = contexte.createBuffer(1, n, taux);
   const son = tampon.getChannelData(0);
@@ -1878,7 +1883,7 @@ function genererMoteurSupra(contexte) {
     if (phase < 1) continue;
     phase -= 1;
     const cylindre = allumage++ % 6;
-    if (t >= rupteur && t < passageVitesse) {
+    if (t >= rupteur && t < lancement) {
       if (coupees > 0) { coupees--; continue; }
       if (allumees > 0) allumees--;
       else {
@@ -1887,8 +1892,8 @@ function genererMoteurSupra(contexte) {
         continue;
       }
     }
-    // Pied levé au passage de vitesse : explosions bien plus faibles.
-    const leve = t >= passageVitesse && t < passageVitesse + 0.12;
+    // Pied levé après la sortie : explosions bien plus faibles.
+    const leve = t >= sortie && t < sortie + 0.15;
     const force = cylindres[cylindre] * (leve ? 0.3 : 1) * (1 + 0.15 * gauss());
     const decalage = Math.floor(Math.random() * taux * 0.0004);
     const resonance = 480 + regime * 0.05 + Math.random() * 80;
@@ -1913,26 +1918,26 @@ function genererMoteurSupra(contexte) {
     Fréquence d'allumage = régime / 20 (3 explosions par tour). Renvoie le
     nœud de sortie (panoramique), pour y brancher les autres bruits. */
 function jouerMoteurSupra(contexte, t0) {
-  const { rupteur, passageVitesse, fin } = SON_SUPRA;
-  const traversee = (EASTER_EGG.driftS + EASTER_EGG.lancementS);
+  const { rupteur, lancement, sortie, fin } = SON_SUPRA;
 
-  // Sortie : volume général, puis position gauche-droite qui suit la voiture.
-  // Sans panoramique stéréo (vieux navigateurs), le son reste au centre.
+  // Sortie : volume général, puis position gauche-droite qui suit la voiture
+  // (à gauche pendant le burn, puis elle file vers la droite). Sans
+  // panoramique stéréo (vieux navigateurs), le son reste au centre.
   const panoramique = contexte.createStereoPanner ? contexte.createStereoPanner() : contexte.createGain();
   if (panoramique.pan) {
     panoramique.pan.setValueAtTime(-0.9, t0);
-    panoramique.pan.linearRampToValueAtTime(0.9, t0 + traversee);
+    panoramique.pan.linearRampToValueAtTime(-0.55, t0 + lancement);
+    panoramique.pan.linearRampToValueAtTime(0.9, t0 + sortie);
   }
   panoramique.connect(contexte.destination);
 
   const volume = contexte.createGain();
   volume.gain.setValueAtTime(0.0001, t0);
   volume.gain.exponentialRampToValueAtTime(0.16, t0 + 0.08);
-  // Levée de pied au passage de la vitesse.
-  volume.gain.setValueAtTime(0.16, t0 + passageVitesse);
-  volume.gain.exponentialRampToValueAtTime(0.06, t0 + passageVitesse + 0.06);
-  volume.gain.exponentialRampToValueAtTime(0.17, t0 + passageVitesse + 0.2);
-  volume.gain.setValueAtTime(0.17, t0 + traversee);
+  // Départ canon : plein gaz.
+  volume.gain.setValueAtTime(0.16, t0 + lancement);
+  volume.gain.exponentialRampToValueAtTime(0.21, t0 + lancement + 0.1);
+  volume.gain.setValueAtTime(0.21, t0 + sortie);
   volume.gain.exponentialRampToValueAtTime(0.0001, t0 + fin);
   volume.connect(panoramique);
 
@@ -1941,9 +1946,10 @@ function jouerMoteurSupra(contexte, t0) {
   filtre.type = "lowpass";
   filtre.Q.value = 1.2;
   filtre.frequency.setValueAtTime(1600, t0);
-  filtre.frequency.exponentialRampToValueAtTime(5000, t0 + rupteur);
-  filtre.frequency.exponentialRampToValueAtTime(2400, t0 + passageVitesse + 0.08);
-  filtre.frequency.exponentialRampToValueAtTime(4600, t0 + traversee);
+  filtre.frequency.exponentialRampToValueAtTime(4600, t0 + rupteur);
+  filtre.frequency.setValueAtTime(4600, t0 + lancement);
+  filtre.frequency.exponentialRampToValueAtTime(2600, t0 + lancement + 0.06);
+  filtre.frequency.exponentialRampToValueAtTime(5600, t0 + sortie);
   filtre.frequency.exponentialRampToValueAtTime(1800, t0 + fin);
   filtre.connect(volume);
 
@@ -1978,20 +1984,18 @@ function jouerMoteurSupra(contexte, t0) {
   moteur.start(t0);
 
   // Turbo : un souffle filtré étroit qui monte avec la pression (plus
-  // naturel qu'un son pur), avec une trace de sifflement ; coupé au passage
-  // de vitesse.
+  // naturel qu'un son pur), avec une trace de sifflement. Il charge pendant
+  // le départ canon et se coupe au lever de pied (soupape de décharge).
   const hauteurTurbo = (parametre) => {
-    parametre.setValueAtTime(1800, t0);
-    parametre.exponentialRampToValueAtTime(5200, t0 + passageVitesse);
-    parametre.setValueAtTime(2600, t0 + passageVitesse + 0.1);
-    parametre.exponentialRampToValueAtTime(5000, t0 + traversee);
+    parametre.setValueAtTime(1500, t0);
+    parametre.setValueAtTime(1500, t0 + lancement);
+    parametre.exponentialRampToValueAtTime(6000, t0 + sortie);
   };
   const enveloppeTurbo = (parametre, maximum) => {
     parametre.setValueAtTime(0.0001, t0);
-    parametre.exponentialRampToValueAtTime(maximum, t0 + passageVitesse);
-    parametre.exponentialRampToValueAtTime(0.0001, t0 + passageVitesse + 0.05);
-    parametre.exponentialRampToValueAtTime(maximum * 0.8, t0 + traversee);
-    parametre.exponentialRampToValueAtTime(0.0001, t0 + fin);
+    parametre.setValueAtTime(0.0001, t0 + lancement);
+    parametre.exponentialRampToValueAtTime(maximum, t0 + sortie);
+    parametre.exponentialRampToValueAtTime(0.0001, t0 + sortie + 0.05);
   };
   const souffleTurbo = bruitBlanc(contexte, fin + 0.05);
   const bandeTurbo = contexte.createBiquadFilter();
