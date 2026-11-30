@@ -236,7 +236,8 @@ routerAdd("POST", "/api/quiz/parties/{id}/reponse", (e) => {
     const correcte = !tempsEcoule && choix === bonneReponse;
 
     let points = 0, bonus = 0;
-    if (correcte) {
+    // Terminologie : ni base ni bonus de rapidité.
+    if (correcte && !q.MODES[question.getString("mode")].sansPoints) {
       const rapidite = Math.max(0, q.DUREE_MAX_QUESTION_MS - dureeMs) / q.DUREE_MAX_QUESTION_MS;
       bonus = Math.floor(q.BONUS_RAPIDITE_MAX * rapidite);
       const niveau = courante.getInt("difficulte") || question.getInt("difficulte");
@@ -311,6 +312,8 @@ routerAdd("GET", "/api/quiz/parties/{id}/image", (e) => {
     return e.json(404, { erreur: "Aucune image à afficher." });
   }
   const question = $app.findRecordById("questions", courante.getString("question"));
+  // Terminologie : question sans image.
+  if (!question.getString("image")) return e.json(404, { erreur: "Aucune image à afficher." });
   e.response.header().set("Cache-Control", "no-store, private");
   const stockage = $app.newFilesystem();
   try {
@@ -326,6 +329,7 @@ routerAdd("GET", "/api/quiz/classement", (e) => {
   const q = require(`${__hooks}/quiz/commun.js`);
   const mode = String(e.request.url.query().get("mode") || "").trim();
   if (mode && !q.MODES[mode]) return q.erreur(e, 400, "Mode inconnu.");
+  if (mode && q.MODES[mode].sansPoints) return q.erreur(e, 400, "Cette épreuve n'a pas de classement.");
 
   return e.json(200, q.lignes(
     // Jamais NULL : PocketBase ne sait pas le ranger dans un champ texte, et la
@@ -334,7 +338,8 @@ routerAdd("GET", "/api/quiz/classement", (e) => {
     "COUNT(*) AS parties_jouees, " +
     "SUM(p.bonnes_reponses) AS total_bonnes " +
     "FROM parties p JOIN users u ON u.id = p.utilisateur " +
-    "WHERE p.terminee = TRUE AND ({:mode} = '' OR p.mode = {:mode}) " +
+    // Les parties de terminologie ne rapportent aucun point : hors classement.
+    "WHERE p.terminee = TRUE AND p.mode != 'terminologie' AND ({:mode} = '' OR p.mode = {:mode}) " +
     "GROUP BY p.utilisateur ORDER BY meilleur_score DESC LIMIT 50",
     { mode },
     { nom: "", region: "", meilleur_score: 0, parties_jouees: 0, total_bonnes: 0 },
@@ -380,7 +385,10 @@ routerAdd("GET", "/api/quiz/ma-progression", (e) => {
 
   const parties = q.lignes(
     "SELECT mode, difficulte, score, bonnes_reponses, nb_questions, date_fin FROM parties " +
-    "WHERE utilisateur = {:u} AND terminee = TRUE ORDER BY date_fin DESC LIMIT {:max}",
+    // Sans les parties de terminologie : toujours 0 point, elles tireraient
+    // la courbe vers le bas.
+    "WHERE utilisateur = {:u} AND terminee = TRUE AND mode != 'terminologie' " +
+    "ORDER BY date_fin DESC LIMIT {:max}",
     { u: j.id, max: 300 },
     { mode: "", difficulte: "", score: 0, bonnes_reponses: 0, nb_questions: 0, date_fin: "" },
   ).reverse();

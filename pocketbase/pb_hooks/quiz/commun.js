@@ -12,6 +12,12 @@ const MODES = {
   logo: { titre: "Devine la marque", question: "À quelle marque appartient ce logo ?", coefficient: 1 },
   modele: { titre: "Devine le modèle", question: "Quel est ce modèle ?", coefficient: 1.5 },
   piece: { titre: "Devine la pièce", question: "Quelle est cette pièce ?", coefficient: 1 },
+  // Pour apprendre le vocabulaire : aucune question ne rapporte de point, et
+  // ces parties n'entrent ni dans le classement ni dans la courbe de progression.
+  terminologie: {
+    titre: "Terminologie", question: "Quel terme correspond à cette définition ?",
+    coefficient: 0, sansPoints: true,
+  },
 };
 /* Réponses à ne jamais proposer ensemble : la photo de l'une montre aussi
    l'autre (sur celle du piston, on voit les bielles), le joueur aurait raison
@@ -174,7 +180,11 @@ function questionPublique(question, qp, partie) {
     position: qp.getInt("position"),
     total: partie.getInt("nb_questions"),
     question: MODES[question.getString("mode")].question,
-    image: `/api/quiz/parties/${partie.id}/image?q=${qp.getInt("position")}`,
+    // Terminologie : pas d'image, la définition tient lieu d'énoncé.
+    image: question.getString("image")
+      ? `/api/quiz/parties/${partie.id}/image?q=${qp.getInt("position")}` : null,
+    definition: question.getString("definition") || null,
+    sansPoints: !!MODES[question.getString("mode")].sansPoints,
     propositions: propositionsDe(qp),
     indice: question.getString("indice") || null,
     // Difficulté figée au tirage (selon la région du joueur) ; les parties
