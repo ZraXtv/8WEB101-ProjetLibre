@@ -1527,6 +1527,44 @@ function deverrouillerAudio() {
   if (!Contexte) return;
   if (!audioFeu.contexte) audioFeu.contexte = new Contexte();
   if (audioFeu.contexte.state === "suspended") audioFeu.contexte.resume().catch(() => {});
+  chargerFichierSupra(audioFeu.contexte);
+}
+
+/* Enregistrement facultatif : déposer un fichier dans pb_public/assets/sons/
+   (licence à vérifier par celui qui l'ajoute). S'il existe, il remplace la
+   synthèse ; « debutS » saute le début du fichier (le moment fort doit
+   tomber pendant la traversée). Sans fichier, le son est synthétisé. */
+const FICHIER_SUPRA = { chemin: "assets/sons/supra.mp3", debutS: 0, volume: 0.8 };
+
+/** Charge et décode le fichier une seule fois ; résout en null s'il manque. */
+function chargerFichierSupra(contexte) {
+  if (!audioFeu.fichier) {
+    audioFeu.fichier = fetch(FICHIER_SUPRA.chemin, { cache: "force-cache" })
+      .then((reponse) => (reponse.ok ? reponse.arrayBuffer() : null))
+      .then((donnees) => (donnees ? contexte.decodeAudioData(donnees) : null))
+      .catch(() => null);
+  }
+  return audioFeu.fichier;
+}
+
+/** Joue l'enregistrement pendant la traversée, de gauche à droite, avec un
+    fondu de sortie. */
+function jouerFichierSupra(contexte, tampon, t0) {
+  const traversee = EASTER_EGG.traverseeS;
+  const duree = Math.min(tampon.duration - FICHIER_SUPRA.debutS, traversee + 1.2);
+  const source = contexte.createBufferSource();
+  source.buffer = tampon;
+  const volume = contexte.createGain();
+  volume.gain.setValueAtTime(FICHIER_SUPRA.volume, t0);
+  volume.gain.setValueAtTime(FICHIER_SUPRA.volume, t0 + duree - 0.6);
+  volume.gain.linearRampToValueAtTime(0, t0 + duree);
+  const panoramique = contexte.createStereoPanner ? contexte.createStereoPanner() : contexte.createGain();
+  if (panoramique.pan) {
+    panoramique.pan.setValueAtTime(-0.8, t0);
+    panoramique.pan.linearRampToValueAtTime(0.8, t0 + traversee);
+  }
+  source.connect(volume).connect(panoramique).connect(contexte.destination);
+  source.start(t0, FICHIER_SUPRA.debutS, duree);
 }
 
 function initAudioFeu() {
@@ -1714,10 +1752,16 @@ function jouerMoteurSupra(contexte, t0) {
 }
 
 /** Fait rugir la voiture, si le son est déverrouillé. */
-function jouerSonSupra() {
+async function jouerSonSupra() {
   const contexte = contexteAudioPret();
   if (!contexte) return;
+  // Le fichier est déjà chargé depuis le premier clic : pas d'attente ici.
+  const tampon = await chargerFichierSupra(contexte);
   const t0 = contexte.currentTime + 0.02;
+  if (tampon) {
+    jouerFichierSupra(contexte, tampon, t0);
+    return;
+  }
   jouerBruitsSupra(contexte, t0, jouerMoteurSupra(contexte, t0));
 }
 
