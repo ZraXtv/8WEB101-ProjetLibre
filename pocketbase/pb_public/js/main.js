@@ -2097,6 +2097,695 @@ function initSon() {
   theme.before(bouton);
 }
 
+/* Easter egg : garder la souris plus de 5 secondes sur le compteur du logo.
+   L'aiguille monte dans les tours, puis la barre de navigation prend feu.
+   Souris seulement : un doigt ne « survole » pas. */
+const EASTER_EGG = {
+  attenteMs: 600,       // un survol bref garde le petit coup d'accélérateur habituel
+  allumageMs: 5000,     // durée de survol avant l'embrasement
+  driftS: 1.6,          // burn et drift : la voiture entre en glissant, lentement
+  lancementS: 0.45,     // puis départ canon jusqu'au bord droit
+  positionDrift: 0.14,  // fin du drift : bord gauche de la voiture, en fraction de la barre
+  voiturePx: 96,        // largeur de la voiture (= attribut width du SVG)
+};
+
+/** Position de la voiture à l'instant t (s) du passage, dans une barre de
+    « largeur » px : bord gauche x, inclinaison, étirement et flou de
+    vitesse. Drift : arrivée qui ralentit, en tanguant et en tressautant.
+    Lancement : position en u³, une accélération énorme. */
+function positionVoiture(t, largeur) {
+  const { driftS, lancementS, positionDrift, voiturePx } = EASTER_EGG;
+  const depart = -voiturePx;
+  const finDrift = positionDrift * largeur;
+  if (t < driftS) {
+    const u = t / driftS;
+    return {
+      x: depart + (finDrift - depart) * (1 - Math.pow(1 - u, 2.2)) + 3 * Math.sin(2 * Math.PI * 7 * t),
+      angle: -2 + 4 * Math.sin(2 * Math.PI * 2.2 * t),
+      etirement: 1,
+      flou: 0,
+    };
+  }
+  const u = Math.min(1, (t - driftS) / lancementS);
+  return {
+    x: finDrift + (largeur + 20 - finDrift) * u * u * u,
+    angle: -4 * (1 - u),              // elle se cabre au départ
+    etirement: 1 + 0.3 * u,
+    flou: 2.5 * u,
+  };
+}
+
+/** Un nuage de fumée du burn, craché par la roue arrière (à « x » px) :
+    il part vers l'arrière, gonfle, monte ou déborde sous la barre, puis se
+    dissipe. Supprimé à la fin de son animation. */
+function souffletFumee(fumees, x) {
+  const hasard = (min, max) => min + Math.random() * (max - min);
+  const nuage = el("span", "fumee");
+  nuage.style.setProperty("--x", `${x.toFixed(1)}px`);
+  nuage.style.setProperty("--dx", `${hasard(-110, -30).toFixed(0)}px`);
+  nuage.style.setProperty("--dy", `${hasard(-55, 40).toFixed(0)}px`);
+  nuage.style.setProperty("--s", hasard(3, 6).toFixed(2));
+  nuage.style.setProperty("--d", `${hasard(1.1, 1.9).toFixed(2)}s`);
+  nuage.addEventListener("animationend", () => nuage.remove(), { once: true });
+  fumees.appendChild(nuage);
+}
+
+/** Anime la voiture image par image et dessine les traces de feu derrière
+    elle pendant le lancement. Renvoie une fonction qui arrête tout. */
+function animerVoiture(entete) {
+  const voiture = entete.querySelector(".voiture-feu");
+  const sillons = entete.querySelectorAll(".sillon");
+  const fumees = entete.querySelector(".fumees");
+  let dernierNuage = -1;
+  if (!voiture) return () => {};
+  const { driftS, lancementS, positionDrift } = EASTER_EGG;
+  const largeur = entete.clientWidth;
+  const departFeu = positionDrift * largeur;
+  const debut = performance.now();
+  let image = 0;
+
+  sillons.forEach((sillon) => { sillon.style.clipPath = "inset(0 100% 0 0)"; });
+  voiture.style.opacity = "1";
+
+  const etape = (maintenant) => {
+    const t = (maintenant - debut) / 1000;
+    const p = positionVoiture(t, largeur);
+    voiture.style.transform = `translateX(${p.x.toFixed(1)}px) rotate(${p.angle.toFixed(2)}deg) scaleX(${p.etirement.toFixed(3)})`;
+    voiture.style.filter = `drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35))${p.flou ? ` blur(${p.flou.toFixed(2)}px)` : ""}`;
+    // Burn : la roue arrière (24 px du bord gauche) fume pendant tout le
+    // drift et au tout début du départ.
+    if (fumees && t < driftS + 0.12 && t - dernierNuage >= 0.03) {
+      dernierNuage = t;
+      souffletFumee(fumees, p.x + 24);
+      souffletFumee(fumees, p.x + 18);
+    }
+    // Traces de feu : de l'endroit du départ jusqu'à l'arrière de la voiture.
+    if (t >= driftS) {
+      const arriere = Math.min(largeur, Math.max(departFeu, p.x + 4));
+      const clip = `inset(0 ${(largeur - arriere).toFixed(1)}px 0 ${departFeu.toFixed(1)}px)`;
+      sillons.forEach((sillon) => { sillon.style.clipPath = clip; });
+    }
+    if (t < driftS + lancementS) image = requestAnimationFrame(etape);
+    else voiture.style.opacity = "0";
+  };
+  image = requestAnimationFrame(etape);
+  return () => {
+    cancelAnimationFrame(image);
+    voiture.style.opacity = "0";
+  };
+}
+
+/** Les braises s'envolent des traces de feu, après le départ de la voiture. */
+function programmerBraises(foyer) {
+  foyer.querySelectorAll(".braise").forEach((braise) => {
+    const fraction = Number(braise.dataset.x);
+    const avantDepart = fraction < EASTER_EGG.positionDrift;
+    // Pas de braise là où la voiture n'est pas partie (avant le départ).
+    braise.style.visibility = avantDepart ? "hidden" : "";
+    const retard = EASTER_EGG.driftS + fraction * EASTER_EGG.lancementS + Math.random() * 1.2;
+    braise.style.setProperty("--a", `${retard.toFixed(2)}s`);
+  });
+}
+
+/* Son de l'easter egg : synthétisé en direct (Web Audio API), aucun fichier.
+   Les navigateurs n'autorisent le son qu'après un clic ou une touche dans la
+   page (un survol ne suffit pas) : le contexte audio est donc créé, ou
+   réveillé, au premier geste de l'utilisateur. Sans ce geste, l'animation se
+   joue en silence. */
+const audioFeu = { contexte: null };
+
+function deverrouillerAudio() {
+  const Contexte = window.AudioContext || window.webkitAudioContext;
+  if (!Contexte) return;
+  if (!audioFeu.contexte) audioFeu.contexte = new Contexte();
+  if (audioFeu.contexte.state === "suspended") audioFeu.contexte.resume().catch(() => {});
+  chargerFichierSupra(audioFeu.contexte);
+  chargerCoupsDeFeu(audioFeu.contexte);
+  preparerMoteurSupra();
+}
+
+/* Vraies détonations pour les pétarades : « Gunshots 8 » d'aradlaw,
+   domaine public (Wikimedia Commons). Le fichier contient 6 coups ; on en
+   joue un au hasard à chaque pétarade. */
+const COUPS_DE_FEU = {
+  chemin: "assets/sons/coups-de-feu.ogg",
+  debuts: [0.16, 0.645, 1.46, 2.3, 3.12, 3.94], // début de chaque coup (s)
+  duree: 0.42,
+};
+
+/** Décode le fichier une fois ; le tampon est gardé dans audioFeu.coups
+    (null si le navigateur ne lit pas l'OGG : les pétarades synthétisées
+    prennent alors le relais). */
+function chargerCoupsDeFeu(contexte) {
+  if (audioFeu.chargementCoups) return;
+  audioFeu.chargementCoups = fetch(COUPS_DE_FEU.chemin, { cache: "force-cache" })
+    .then((reponse) => (reponse.ok ? reponse.arrayBuffer() : null))
+    .then((donnees) => (donnees ? contexte.decodeAudioData(donnees) : null))
+    .then((tampon) => { audioFeu.coups = tampon; })
+    .catch(() => { audioFeu.coups = null; });
+}
+
+/* Le moteur demande ~0,3 s de calcul : il est préparé à l'avance (après le
+   premier clic, puis après chaque passage, pour qu'aucun ne sonne pareil),
+   jamais au moment où la voiture part. */
+function preparerMoteurSupra() {
+  const contexte = audioFeu.contexte;
+  if (!contexte || audioFeu.moteurPret) return;
+  setTimeout(() => { audioFeu.moteurPret = genererMoteurSupra(contexte); }, 50);
+}
+
+/* Enregistrement facultatif : déposer un fichier dans pb_public/assets/sons/
+   (licence à vérifier par celui qui l'ajoute) et passer « actif » à true. Il
+   remplace alors la synthèse ; « debutS » saute le début du fichier (le
+   moment fort doit tomber pendant la traversée). Désactivé par défaut : pas
+   de requête vers un fichier absent (erreur 404 dans la console). */
+const FICHIER_SUPRA = { actif: false, chemin: "assets/sons/supra.mp3", debutS: 0, volume: 0.8 };
+
+/** Charge et décode le fichier une seule fois ; résout en null s'il manque. */
+function chargerFichierSupra(contexte) {
+  if (!FICHIER_SUPRA.actif) return Promise.resolve(null);
+  if (!audioFeu.fichier) {
+    audioFeu.fichier = fetch(FICHIER_SUPRA.chemin, { cache: "force-cache" })
+      .then((reponse) => (reponse.ok ? reponse.arrayBuffer() : null))
+      .then((donnees) => (donnees ? contexte.decodeAudioData(donnees) : null))
+      .catch(() => null);
+  }
+  return audioFeu.fichier;
+}
+
+/** Joue l'enregistrement pendant la traversée, de gauche à droite, avec un
+    fondu de sortie. */
+function jouerFichierSupra(contexte, tampon, t0) {
+  const traversee = SON_SUPRA.sortie;
+  const duree = Math.min(tampon.duration - FICHIER_SUPRA.debutS, traversee + 1.2);
+  const source = contexte.createBufferSource();
+  source.buffer = tampon;
+  const volume = contexte.createGain();
+  volume.gain.setValueAtTime(FICHIER_SUPRA.volume, t0);
+  volume.gain.setValueAtTime(FICHIER_SUPRA.volume, t0 + duree - 0.6);
+  volume.gain.linearRampToValueAtTime(0, t0 + duree);
+  const panoramique = contexte.createStereoPanner ? contexte.createStereoPanner() : contexte.createGain();
+  if (panoramique.pan) {
+    panoramique.pan.setValueAtTime(-0.8, t0);
+    panoramique.pan.linearRampToValueAtTime(0.8, t0 + traversee);
+  }
+  source.connect(volume).connect(panoramique).connect(contexte.destination);
+  source.start(t0, FICHIER_SUPRA.debutS, duree);
+}
+
+function initAudioFeu() {
+  for (const type of ["pointerdown", "keydown"]) {
+    document.addEventListener(type, deverrouillerAudio, { once: true, capture: true });
+  }
+}
+
+/** Contexte audio prêt à jouer, ou null (pas encore de geste, ou pas de Web Audio). */
+function contexteAudioPret() {
+  const contexte = audioFeu.contexte;
+  return contexte && contexte.state === "running" ? contexte : null;
+}
+
+// Moments clés de la traversée, en secondes depuis le départ de la voiture.
+const SON_SUPRA = {
+  rupteur: 0.3,                                        // burn : le régime bute sur le rupteur
+  lancement: EASTER_EGG.driftS,                        // départ canon
+  sortie: EASTER_EGG.driftS + EASTER_EGG.lancementS,   // sortie à droite, pied levé
+  fin: EASTER_EGG.driftS + EASTER_EGG.lancementS + 0.8, // le son s'éteint
+  crissement: EASTER_EGG.driftS + 0.15,                // les pneus crissent pendant tout le burn
+  echoTunnel: 0.45,     // part du son envoyée dans l'écho de tunnel (0 = sec)
+  // « Pop and bang » pendant le burn, puis deux coups au lever de pied.
+  petarades: [
+    0.42, 0.58, 0.8, 1.02, 1.2, 1.45,
+    EASTER_EGG.driftS + EASTER_EGG.lancementS + 0.12,
+    EASTER_EGG.driftS + EASTER_EGG.lancementS + 0.25,
+  ],
+};
+
+/** Bruit blanc de « duree » secondes (souffle, claquements). */
+function bruitBlanc(contexte, duree) {
+  const tampon = contexte.createBuffer(1, Math.ceil(contexte.sampleRate * duree), contexte.sampleRate);
+  const donnees = tampon.getChannelData(0);
+  for (let i = 0; i < donnees.length; i++) donnees[i] = Math.random() * 2 - 1;
+  const source = contexte.createBufferSource();
+  source.buffer = tampon;
+  return source;
+}
+
+/** Crissement des pneus au démarrage, soupape de décharge au passage de
+    vitesse, puis pétarades. */
+function jouerBruitsSupra(contexte, t0, sortie) {
+  // Crissement : bruit filtré sur deux bandes aiguës, qui vibre (les pneus
+  // accrochent et décrochent) une vingtaine de fois par seconde.
+  const duree = SON_SUPRA.crissement;
+  const pneus = bruitBlanc(contexte, duree + 0.1);
+  const vibration = contexte.createGain();
+  vibration.gain.value = 0.6;
+  const lfo = contexte.createOscillator();
+  lfo.frequency.value = 22;
+  const amplitudeLfo = contexte.createGain();
+  amplitudeLfo.gain.value = 0.4;
+  lfo.connect(amplitudeLfo).connect(vibration.gain);
+  lfo.start(t0);
+  lfo.stop(t0 + duree + 0.1);
+  const gainPneus = contexte.createGain();
+  gainPneus.gain.setValueAtTime(0.0001, t0);
+  gainPneus.gain.exponentialRampToValueAtTime(0.11, t0 + 0.06);
+  gainPneus.gain.setValueAtTime(0.11, t0 + duree * 0.7);
+  gainPneus.gain.exponentialRampToValueAtTime(0.0001, t0 + duree);
+  for (const [frequence, q] of [[2800, 7], [3600, 9]]) {
+    const bande = contexte.createBiquadFilter();
+    bande.type = "bandpass";
+    bande.frequency.setValueAtTime(frequence, t0);
+    bande.frequency.linearRampToValueAtTime(frequence * 0.9, t0 + duree);
+    bande.Q.value = q;
+    pneus.connect(bande).connect(vibration);
+  }
+  vibration.connect(gainPneus).connect(sortie);
+  pneus.start(t0);
+
+  // « Pschit » : souffle filtré qui retombe.
+  const souffle = bruitBlanc(contexte, 0.35);
+  const filtreSouffle = contexte.createBiquadFilter();
+  filtreSouffle.type = "bandpass";
+  filtreSouffle.frequency.setValueAtTime(3200, t0 + SON_SUPRA.sortie);
+  filtreSouffle.frequency.exponentialRampToValueAtTime(1400, t0 + SON_SUPRA.sortie + 0.3);
+  filtreSouffle.Q.value = 0.9;
+  const gainSouffle = contexte.createGain();
+  gainSouffle.gain.setValueAtTime(0.0001, t0 + SON_SUPRA.sortie);
+  gainSouffle.gain.exponentialRampToValueAtTime(0.09, t0 + SON_SUPRA.sortie + 0.02);
+  gainSouffle.gain.exponentialRampToValueAtTime(0.0001, t0 + SON_SUPRA.sortie + 0.33);
+  souffle.connect(filtreSouffle).connect(gainSouffle).connect(sortie);
+  souffle.start(t0 + SON_SUPRA.sortie);
+
+  // Pétarades enregistrées : un coup au hasard, un peu plus aigu ou plus
+  // grave et plus ou moins fort à chaque fois.
+  const coups = audioFeu.coups;
+  if (coups) {
+    for (const instant of SON_SUPRA.petarades) {
+      const source = contexte.createBufferSource();
+      source.buffer = coups;
+      source.playbackRate.value = 0.85 + Math.random() * 0.35;
+      const gain = contexte.createGain();
+      gain.gain.value = 0.35 + Math.random() * 0.25;
+      source.connect(gain).connect(sortie);
+      const debut = COUPS_DE_FEU.debuts[Math.floor(Math.random() * COUPS_DE_FEU.debuts.length)];
+      source.start(t0 + instant, Math.max(0, debut - 0.005), COUPS_DE_FEU.duree);
+    }
+    return;
+  }
+
+  // À défaut : pétarades synthétisées, un claquement sec (bruit court,
+  // aigus) et une détonation grave qui retombe très vite.
+  for (const instant of SON_SUPRA.petarades) {
+    const t = t0 + instant;
+    const claquement = bruitBlanc(contexte, 0.06);
+    const filtreClaquement = contexte.createBiquadFilter();
+    filtreClaquement.type = "highpass";
+    filtreClaquement.frequency.value = 700;
+    const gainClaquement = contexte.createGain();
+    gainClaquement.gain.setValueAtTime(0.3, t);
+    gainClaquement.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    claquement.connect(filtreClaquement).connect(gainClaquement).connect(sortie);
+    claquement.start(t);
+
+    const coup = contexte.createOscillator();
+    coup.type = "sine";
+    coup.frequency.setValueAtTime(140, t);
+    coup.frequency.exponentialRampToValueAtTime(45, t + 0.1);
+    const gainCoup = contexte.createGain();
+    gainCoup.gain.setValueAtTime(0.35, t);
+    gainCoup.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+    coup.connect(gainCoup).connect(sortie);
+    coup.start(t);
+    coup.stop(t + 0.13);
+  }
+}
+
+/** Grosse flamme à l'échappement à chaque pétarade (avec ou sans son). */
+function programmerDetonations(entete) {
+  const echappement = entete.querySelector(".voiture-echappement");
+  if (!echappement) return;
+  for (const instant of SON_SUPRA.petarades) {
+    setTimeout(() => {
+      echappement.classList.add("detonation");
+      setTimeout(() => echappement.classList.remove("detonation"), 90);
+    }, instant * 1000);
+  }
+}
+
+/** Courbe de saturation (plus « k » est grand, plus le son est rugueux). */
+function courbeSaturation(k) {
+  const n = 1024;
+  const courbe = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1;
+    courbe[i] = ((1 + k) * x) / (1 + k * Math.abs(x));
+  }
+  return courbe;
+}
+
+/** Régime (tr/min) à l'instant t de la traversée : 2 800 -> 7 400, rupteur,
+    passage de la seconde (chute à 5 200), remontée à 7 000, puis 6 000 en
+    s'éloignant. Interpolation exponentielle, comme un vrai moteur qui
+    prend ses tours. */
+function regimeSupra(t) {
+  const { rupteur, lancement, sortie, fin } = SON_SUPRA;
+  const points = [
+    [0, 3800], [rupteur, 7300], [lancement, 7300],
+    [lancement + 0.06, 6300], [sortie, 8300], [fin, 6200],
+  ];
+  for (let i = 1; i < points.length; i++) {
+    const [t1, r1] = points[i - 1];
+    const [t2, r2] = points[i];
+    if (t <= t2) return r1 * Math.pow(r2 / r1, Math.max(0, (t - t1) / (t2 - t1)));
+  }
+  return points[points.length - 1][1];
+}
+
+/** Son du moteur calculé explosion par explosion, pour éviter le côté
+    « synthétiseur » des oscillateurs parfaitement réguliers. Un 6 cylindres
+    en ligne explose 3 fois par tour (régime / 20 par seconde). Chaque
+    explosion = coup de pression + résonance de l'échappement + souffle de
+    combustion. Chaque cylindre a sa propre force, chaque explosion varie
+    de ±15 % et le régime flotte un peu : c'est ce qui donne le hurlement
+    d'un 6 en ligne plutôt qu'un bourdonnement. */
+function genererMoteurSupra(contexte) {
+  const taux = contexte.sampleRate;
+  const { rupteur, lancement, sortie, fin } = SON_SUPRA;
+  const n = Math.ceil(taux * (fin + 0.05));
+  const tampon = contexte.createBuffer(1, n, taux);
+  const son = tampon.getChannelData(0);
+  const cylindres = [1, 0.9, 1.07, 0.94, 1.04, 0.88];
+  const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 0.87;
+  const longueur = Math.floor(taux * 0.016);
+  let phase = 0;
+  let allumage = 0;
+  // Rupteur : paquets d'explosions coupées puis allumées, de longueurs au
+  // hasard (le « brap-brap » d'un moteur qui bute en haut).
+  let coupees = 0;
+  let allumees = 0;
+
+  for (let i = 0; i < n; i++) {
+    const t = i / taux;
+    // Le régime n'est jamais parfaitement stable.
+    const flottement = 1 + 0.006 * Math.sin(2 * Math.PI * 4.3 * t) + 0.004 * Math.sin(2 * Math.PI * 11.7 * t + 1);
+    const regime = regimeSupra(t) * flottement;
+    phase += regime / 20 / taux;
+    if (phase < 1) continue;
+    phase -= 1;
+    const cylindre = allumage++ % 6;
+    if (t >= rupteur && t < lancement) {
+      if (coupees > 0) { coupees--; continue; }
+      if (allumees > 0) allumees--;
+      else {
+        coupees = 3 + Math.floor(Math.random() * 4) - 1;
+        allumees = 2 + Math.floor(Math.random() * 4);
+        continue;
+      }
+    }
+    // Pied levé après la sortie : explosions bien plus faibles.
+    const leve = t >= sortie && t < sortie + 0.15;
+    const force = cylindres[cylindre] * (leve ? 0.3 : 1) * (1 + 0.15 * gauss());
+    const decalage = Math.floor(Math.random() * taux * 0.0004);
+    const resonance = 480 + regime * 0.05 + Math.random() * 80;
+    for (let j = 0; j < longueur; j++) {
+      const k = i + decalage + j;
+      if (k >= n) break;
+      const tt = j / taux;
+      const pression = (tt / 0.0008) * Math.exp(1 - tt / 0.0008);
+      const echappement = Math.sin(2 * Math.PI * resonance * tt) * Math.exp(-tt / 0.0045);
+      const souffle = (Math.random() * 2 - 1) * Math.exp(-tt / 0.0025);
+      son[k] += force * (0.5 * pression + 0.4 * echappement + 0.22 * souffle);
+    }
+  }
+
+  let maximum = 0;
+  for (let i = 0; i < n; i++) maximum = Math.max(maximum, Math.abs(son[i]));
+  if (maximum) for (let i = 0; i < n; i++) son[i] /= maximum;
+  return tampon;
+}
+
+/** Moteur 6 cylindres en ligne turbo qui traverse de gauche à droite.
+    Fréquence d'allumage = régime / 20 (3 explosions par tour). Renvoie le
+    nœud de sortie (panoramique), pour y brancher les autres bruits. */
+function jouerMoteurSupra(contexte, t0) {
+  const { rupteur, lancement, sortie, fin } = SON_SUPRA;
+
+  // Sortie : volume général, puis position gauche-droite qui suit la voiture
+  // (à gauche pendant le burn, puis elle file vers la droite). Sans
+  // panoramique stéréo (vieux navigateurs), le son reste au centre.
+  const panoramique = contexte.createStereoPanner ? contexte.createStereoPanner() : contexte.createGain();
+  if (panoramique.pan) {
+    panoramique.pan.setValueAtTime(-0.9, t0);
+    panoramique.pan.linearRampToValueAtTime(-0.55, t0 + lancement);
+    panoramique.pan.linearRampToValueAtTime(0.9, t0 + sortie);
+  }
+  panoramique.connect(contexte.destination);
+
+  const volume = contexte.createGain();
+  volume.gain.setValueAtTime(0.0001, t0);
+  volume.gain.exponentialRampToValueAtTime(0.16, t0 + 0.08);
+  // Départ canon : plein gaz.
+  volume.gain.setValueAtTime(0.16, t0 + lancement);
+  volume.gain.exponentialRampToValueAtTime(0.21, t0 + lancement + 0.1);
+  volume.gain.setValueAtTime(0.21, t0 + sortie);
+  volume.gain.exponentialRampToValueAtTime(0.0001, t0 + fin);
+  volume.connect(panoramique);
+
+  // Le filtre s'ouvre avec les tours : plus aigu et plus agressif en haut.
+  const filtre = contexte.createBiquadFilter();
+  filtre.type = "lowpass";
+  filtre.Q.value = 1.2;
+  filtre.frequency.setValueAtTime(1600, t0);
+  filtre.frequency.exponentialRampToValueAtTime(4600, t0 + rupteur);
+  filtre.frequency.setValueAtTime(4600, t0 + lancement);
+  filtre.frequency.exponentialRampToValueAtTime(2600, t0 + lancement + 0.06);
+  filtre.frequency.exponentialRampToValueAtTime(5600, t0 + sortie);
+  filtre.frequency.exponentialRampToValueAtTime(1800, t0 + fin);
+  filtre.connect(volume);
+
+  const saturation = contexte.createWaveShaper();
+  saturation.curve = courbeSaturation(3);
+  saturation.connect(filtre);
+
+  // Le son du moteur, explosion par explosion (voir genererMoteurSupra), puis
+  // l'échappement : on retire la composante continue, on donne du corps vers
+  // 150 Hz et du mordant vers 850 Hz.
+  const moteur = contexte.createBufferSource();
+  // Moteur préparé à l'avance ; à défaut (premier passage trop tôt), calculé ici.
+  moteur.buffer = audioFeu.moteurPret || genererMoteurSupra(contexte);
+  audioFeu.moteurPret = null;
+  if (contexte === audioFeu.contexte) setTimeout(preparerMoteurSupra, 3000);
+  const continu = contexte.createBiquadFilter();
+  continu.type = "highpass";
+  continu.frequency.value = 35;
+  const corps = contexte.createBiquadFilter();
+  corps.type = "peaking";
+  corps.frequency.value = 150;
+  corps.Q.value = 0.9;
+  corps.gain.value = 6;
+  const mordant = contexte.createBiquadFilter();
+  mordant.type = "peaking";
+  mordant.frequency.value = 850;
+  mordant.Q.value = 1.2;
+  mordant.gain.value = 4;
+  const niveau = contexte.createGain();
+  niveau.gain.value = 1.4;
+  moteur.connect(continu).connect(corps).connect(mordant).connect(niveau).connect(saturation);
+  moteur.start(t0);
+
+  // Turbo : un souffle filtré étroit qui monte avec la pression (plus
+  // naturel qu'un son pur), avec une trace de sifflement. Il charge pendant
+  // le départ canon et se coupe au lever de pied (soupape de décharge).
+  const hauteurTurbo = (parametre) => {
+    parametre.setValueAtTime(1500, t0);
+    parametre.setValueAtTime(1500, t0 + lancement);
+    parametre.exponentialRampToValueAtTime(6000, t0 + sortie);
+  };
+  const enveloppeTurbo = (parametre, maximum) => {
+    parametre.setValueAtTime(0.0001, t0);
+    parametre.setValueAtTime(0.0001, t0 + lancement);
+    parametre.exponentialRampToValueAtTime(maximum, t0 + sortie);
+    parametre.exponentialRampToValueAtTime(0.0001, t0 + sortie + 0.05);
+  };
+  const souffleTurbo = bruitBlanc(contexte, fin + 0.05);
+  const bandeTurbo = contexte.createBiquadFilter();
+  bandeTurbo.type = "bandpass";
+  bandeTurbo.Q.value = 14;
+  hauteurTurbo(bandeTurbo.frequency);
+  const gainSouffleTurbo = contexte.createGain();
+  enveloppeTurbo(gainSouffleTurbo.gain, 0.09);
+  souffleTurbo.connect(bandeTurbo).connect(gainSouffleTurbo).connect(panoramique);
+  souffleTurbo.start(t0);
+  const sifflement = contexte.createOscillator();
+  sifflement.type = "sine";
+  hauteurTurbo(sifflement.frequency);
+  const gainSifflement = contexte.createGain();
+  enveloppeTurbo(gainSifflement.gain, 0.005);
+  sifflement.connect(gainSifflement).connect(panoramique);
+  sifflement.start(t0);
+  sifflement.stop(t0 + fin + 0.05);
+
+  return panoramique;
+}
+
+/** Écho de tunnel : réponse impulsionnelle générée (échos nets sur les
+    parois entre 25 et 110 ms, puis traîne qui décroît en ~1,6 s), passée
+    dans une réverbération par convolution. Renvoie l'entrée de l'écho. */
+function creerEchoTunnel(contexte) {
+  const taux = contexte.sampleRate;
+  const duree = 1.8;
+  const reponse = contexte.createBuffer(2, Math.ceil(taux * duree), taux);
+  for (let canal = 0; canal < 2; canal++) {
+    const donnees = reponse.getChannelData(canal);
+    for (let i = 0; i < donnees.length; i++) {
+      const t = i / taux;
+      donnees[i] = (Math.random() * 2 - 1) * Math.exp(-t * 2.4) * 0.5;
+    }
+    // Premiers échos sur les parois, un peu différents à gauche et à droite.
+    for (const [retard, force] of [[0.025, 0.9], [0.048, 0.7], [0.075, 0.55], [0.11, 0.4]]) {
+      donnees[Math.floor((retard + canal * 0.004) * taux)] += force;
+    }
+  }
+  const convolution = contexte.createConvolver();
+  convolution.buffer = reponse;
+  // Un tunnel en béton garde surtout les basses et les médiums.
+  const sourdine = contexte.createBiquadFilter();
+  sourdine.type = "lowpass";
+  sourdine.frequency.value = 3500;
+  const dosage = contexte.createGain();
+  dosage.gain.value = SON_SUPRA.echoTunnel;
+  convolution.connect(sourdine).connect(dosage).connect(contexte.destination);
+  return convolution;
+}
+
+/** Fait rugir la voiture, si le son est déverrouillé. */
+async function jouerSonSupra() {
+  // Respecte le bouton « Couper le son » de la barre de navigation.
+  if (sonCoupe()) return;
+  const contexte = contexteAudioPret();
+  if (!contexte) return;
+  // Le fichier est déjà chargé depuis le premier clic : pas d'attente ici.
+  const tampon = await chargerFichierSupra(contexte);
+  const t0 = contexte.currentTime + 0.02;
+  if (tampon) {
+    jouerFichierSupra(contexte, tampon, t0);
+    return;
+  }
+  const sortie = jouerMoteurSupra(contexte, t0);
+  jouerBruitsSupra(contexte, t0, sortie);
+  if (SON_SUPRA.echoTunnel > 0) sortie.connect(creerEchoTunnel(contexte));
+}
+
+/** Rangée de flammes au bas de l'en-tête, créée au premier embrasement.
+    Chaque flamme a sa taille et son rythme, pour un feu moins régulier. */
+function creerFlammes(entete) {
+  let foyer = entete.querySelector(".flammes");
+  if (foyer) return foyer;
+  foyer = el("div", "flammes");
+  foyer.setAttribute("aria-hidden", "true");
+  const hasard = (min, max) => min + Math.random() * (max - min);
+  // Deux sillons, un par rangée de pneus, couverts de flammèches couchées
+  // par la vitesse. Chaque flammèche a sa taille et son rythme.
+  for (const cote of ["arriere", "avant"]) {
+    const sillon = el("div", `sillon sillon-${cote}`);
+    const nombre = 44;
+    for (let i = 0; i < nombre; i++) {
+      const flammeche = el("span", "flammeche");
+      flammeche.style.setProperty("--x", `${((i + hasard(0, 1)) / nombre) * 100}%`);
+      // Quelques grandes langues parmi des flammèches plus basses.
+      const grande = Math.random() < 0.25;
+      flammeche.style.setProperty("--l", `${grande ? hasard(34, 54) : hasard(18, 32)}px`);
+      flammeche.style.setProperty("--h", `${grande ? hasard(26, 38) : hasard(10, 20)}px`);
+      flammeche.style.setProperty("--d", `${hasard(0.18, 0.4)}s`);
+      flammeche.style.setProperty("--r", `${-hasard(0, 0.4)}s`);
+      sillon.appendChild(flammeche);
+    }
+    foyer.appendChild(sillon);
+  }
+  // Braises : de petites étincelles qui montent en dérivant et s'éteignent.
+  for (let i = 0; i < 24; i++) {
+    const braise = el("span", "braise");
+    braise.dataset.x = String(hasard(0, 1));
+    braise.style.setProperty("--x", `${Number(braise.dataset.x) * 100}%`);
+    braise.style.setProperty("--dx", `${hasard(-30, 30)}px`);
+    braise.style.setProperty("--d", `${hasard(1.2, 2.6)}s`);
+    braise.style.setProperty("--r", `${-hasard(0, 2.6)}s`);
+    foyer.appendChild(braise);
+  }
+  // En premier : le feu passe derrière le contenu de la barre. La fumée et
+  // la voiture, elles, passent devant (elles ne cachent les liens qu'un
+  // instant) ; la fumée sous la voiture.
+  entete.insertBefore(foyer, entete.firstChild);
+  const fumees = el("div", "fumees");
+  fumees.setAttribute("aria-hidden", "true");
+  entete.appendChild(fumees);
+  entete.appendChild(creerVoiture());
+  return foyer;
+}
+
+/** Coupé sportif (dessin générique) tourné vers la droite, en SVG. */
+function creerVoiture() {
+  const voiture = noeudSvg("svg", { viewBox: "0 0 120 44", width: 96, height: 35 }, "voiture-feu");
+  // Retour de flamme à l'échappement, sous le pare-chocs arrière (il dépasse
+  // à gauche du dessin : le SVG laisse déborder).
+  const echappement = noeudSvg("g", {}, "voiture-echappement");
+  echappement.appendChild(noeudSvg("path", { d: "M7 31 Q-6 26 -16 31 Q-6 36 7 31 Z" }, "echappement-flamme"));
+  echappement.appendChild(noeudSvg("path", { d: "M7 31 Q0 29 -6 31 Q0 33 7 31 Z" }, "echappement-coeur"));
+  voiture.appendChild(echappement);
+  // Carrosserie basse en coin, puis la vitre.
+  voiture.appendChild(noeudSvg("path", {
+    d: "M6 30 Q8 22 22 20 L42 12 Q50 8 64 8 L78 9 Q88 10 96 18 L110 21 Q116 22 116 28 "
+      + "L116 32 Q116 34 113 34 L8 34 Q5 34 6 30 Z",
+  }, "voiture-caisse"));
+  voiture.appendChild(noeudSvg("path", { d: "M47 17 Q52 12 62 12 L74 12.5 Q80 13.5 85 17.5 Z" }, "voiture-vitre"));
+  // Feu arrière et phare.
+  voiture.appendChild(noeudSvg("rect", { x: 5, y: 24, width: 5, height: 3, rx: 1 }, "voiture-feu-arriere"));
+  voiture.appendChild(noeudSvg("rect", { x: 109, y: 23, width: 6, height: 3, rx: 1.2 }, "voiture-phare"));
+  // Roues.
+  for (const x of [30, 94]) {
+    voiture.appendChild(noeudSvg("circle", { cx: x, cy: 34, r: 7.5 }, "voiture-pneu"));
+    voiture.appendChild(noeudSvg("circle", { cx: x, cy: 34, r: 3.2 }, "voiture-jante"));
+  }
+  // La piste coupe ce qui dépasse : sortie à droite, la voiture ne doit pas
+  // faire défiler la page horizontalement.
+  const piste = el("div", "piste-voiture");
+  piste.setAttribute("aria-hidden", "true");
+  piste.appendChild(voiture);
+  return piste;
+}
+
+function initLogoEnFeu() {
+  const logo = document.querySelector(".site-header .logo");
+  const entete = document.querySelector(".site-header");
+  if (!logo || !entete) return;
+  initAudioFeu();
+  let montee = null;
+  let allumage = null;
+  let arreterVoiture = () => {};
+
+  logo.addEventListener("pointerenter", (evenement) => {
+    if (evenement.pointerType !== "mouse") return;
+    montee = setTimeout(() => logo.classList.add("regime-monte"), EASTER_EGG.attenteMs);
+    allumage = setTimeout(() => {
+      logo.classList.add("rupteur");
+      programmerBraises(creerFlammes(entete));
+      entete.classList.add("en-feu");
+      arreterVoiture = animerVoiture(entete);
+      jouerSonSupra();
+      programmerDetonations(entete);
+    }, EASTER_EGG.allumageMs);
+  });
+
+  logo.addEventListener("pointerleave", () => {
+    clearTimeout(montee);
+    clearTimeout(allumage);
+    logo.classList.remove("regime-monte", "rupteur");
+    entete.classList.remove("en-feu");
+    arreterVoiture();
+  });
+}
+
 function initTheme() {
   const bouton = document.getElementById("bascule-theme");
   const racine = document.documentElement;
@@ -2177,6 +2866,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initSon();
   initTheme();
   initMenuMobile();
+  initLogoEnFeu();
 
   // La session part en parallèle du contenu : l'attendre avant de demander la
   // partie ajouterait un aller-retour complet avant le premier affichage.

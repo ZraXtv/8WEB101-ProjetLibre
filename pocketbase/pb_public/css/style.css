@@ -234,6 +234,216 @@ main {
 .logo:hover .logo-aiguille { transform: rotate(-35deg); }
 .logo-aiguille { transform-origin: 16px 18px; transition: transform 300ms cubic-bezier(0.3, 1.6, 0.5, 1); }
 
+/* Easter egg : survol prolongé du logo. L'aiguille monte dans les tours,
+   de plus en plus vite, jusqu'au bout du cadran (en bas à droite). */
+.logo.regime-monte .logo-aiguille {
+  transform: rotate(78deg);
+  transition: transform 4400ms cubic-bezier(0.55, 0, 0.9, 0.6);
+}
+
+/* Au bout du cadran : l'aiguille bute contre le rupteur et tremble. */
+.logo.rupteur .logo-aiguille { animation: rupteur 90ms linear infinite alternate; }
+
+@keyframes rupteur {
+  from { transform: rotate(72deg); }
+  to { transform: rotate(80deg); }
+}
+
+/* Puis la voiture laisse derrière elle deux traces de feu au ras du sol,
+   celles de ses pneus, derrière les liens de la barre. */
+.nav-contenu { position: relative; z-index: 1; }
+
+/* Le feu s'éteint lentement quand la souris quitte le logo. */
+.flammes {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1.4s ease;
+}
+
+.site-header.en-feu .flammes { opacity: 1; transition: none; }
+
+.site-header { transition: box-shadow 1.4s ease, border-color 1.4s ease; }
+
+/* Un sillon de feu : il se dessine derrière la voiture pendant son départ
+   (découpe mise à jour à chaque image en JavaScript). Le second, plus loin
+   du regard, est plus fin et plus pâle. */
+.sillon {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 34px;
+  clip-path: inset(0 100% 0 0);
+}
+
+.sillon-avant { bottom: 1px; }
+
+.sillon-arriere {
+  bottom: 17px;
+  opacity: 0.7;
+  transform: scaleY(0.6);
+  transform-origin: 50% 100%;
+}
+
+
+/* Cœur du sillon : une bande chauffée à blanc, avec sa lueur. */
+.sillon::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #ffb02e, #fff3b0 30%, #ffe066 60%, #fff3b0);
+  box-shadow: 0 0 6px 2px rgba(255, 170, 40, 0.95), 0 0 18px 6px rgba(255, 80, 20, 0.55);
+  animation: braiser 0.18s ease-in-out infinite alternate;
+}
+
+@keyframes braiser {
+  from { filter: brightness(1); }
+  to { filter: brightness(1.35); }
+}
+
+/* Flammèches couchées vers l'arrière par la vitesse : penchées à gauche
+   (skewX autour de leur base), elles ondulent en s'étirant. */
+.flammeche {
+  position: absolute;
+  bottom: 2px;
+  left: var(--x);
+  width: var(--l);
+  height: var(--h);
+  border-radius: 70% 30% 20% 20% / 100% 90% 10% 10%;
+  background: radial-gradient(ellipse 70% 100% at 65% 100%,
+    #fffbe0 0%, #ffd23f 20%, #ff8a1f 42%, rgba(232, 54, 26, 0.7) 62%, rgba(200, 20, 10, 0) 85%);
+  filter: blur(0.8px);
+  transform-origin: 50% 100%;
+  transform: skewX(55deg);
+  animation: leche var(--d) ease-in-out var(--r) infinite alternate;
+}
+
+@keyframes leche {
+  0% { transform: skewX(50deg) scaleY(0.6); opacity: 0.75; }
+  50% { transform: skewX(62deg) scaleY(1.2); opacity: 1; }
+  100% { transform: skewX(54deg) scaleY(0.85); opacity: 0.85; }
+}
+
+.braise {
+  position: absolute;
+  bottom: 6px;
+  left: var(--x);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #ffe066;
+  box-shadow: 0 0 6px 2px rgba(255, 150, 30, 0.8);
+  opacity: 0;
+}
+
+/* Les braises s'envolent une fois la voiture passée. */
+.site-header.en-feu .braise { animation: braise var(--d) ease-out var(--a) infinite; }
+
+@keyframes braise {
+  from { transform: translate(0, 0) scale(1); opacity: 1; }
+  to { transform: translate(var(--dx), -78px) scale(0.3); opacity: 0; }
+}
+
+/* Fumée du burn : des nuages qui gonflent et se dissipent. Elle peut
+   déborder sous la barre, mais pas sur les côtés (pas de défilement). */
+:root {
+  --fumee: rgba(110, 114, 120, 0.62);
+  --fumee-coeur: rgba(140, 144, 150, 0.85);
+}
+
+:root[data-theme="sombre"] {
+  --fumee: rgba(212, 215, 221, 0.68);
+  --fumee-coeur: rgba(238, 240, 243, 0.9);
+}
+
+.fumees {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow-x: clip;
+}
+
+.fumee {
+  position: absolute;
+  left: var(--x);
+  bottom: 2px;
+  width: 34px;
+  height: 34px;
+  margin-left: -17px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--fumee-coeur) 0%, var(--fumee) 45%, transparent 70%);
+  filter: blur(3px);
+  animation: fumee var(--d) ease-out forwards;
+}
+
+@keyframes fumee {
+  from { transform: translate(0, 0) scale(0.5); opacity: 0.95; }
+  to { transform: translate(var(--dx), var(--dy)) scale(var(--s)); opacity: 0; }
+}
+
+/* La voiture : entre en drift par la gauche puis part comme un canon vers
+   la droite. Sa position est calculée image par image en JavaScript. */
+.piste-voiture {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.voiture-feu {
+  position: absolute;
+  bottom: 2px;
+  left: 0;
+  opacity: 0;
+  transform: translateX(-100%);
+  /* Pivote autour de la roue arrière, comme une voiture qui se cabre. */
+  transform-origin: 25% 90%;
+}
+
+.voiture-feu { overflow: visible; }
+
+/* Retour de flamme : crache à l'échappement par saccades. */
+.echappement-flamme { fill: #ff7a1a; }
+.echappement-coeur { fill: #fff3a8; }
+.voiture-echappement {
+  transform-box: fill-box;
+  transform-origin: 100% 50%;
+  animation: retour-flamme 0.12s steps(2, jump-none) infinite alternate;
+}
+
+@keyframes retour-flamme {
+  from { transform: scaleX(0.45); opacity: 0.7; }
+  to { transform: scaleX(1.15); opacity: 1; }
+}
+
+/* Pétarade : l'échappement crache une flamme trois fois plus longue. */
+.voiture-echappement.detonation {
+  animation: none;
+  transform: scale(3, 1.8);
+  filter: brightness(1.5) drop-shadow(0 0 4px #ffb02e);
+}
+
+.voiture-caisse { fill: var(--accent); }
+.voiture-vitre { fill: #1d2733; opacity: 0.85; }
+.voiture-pneu { fill: #111; }
+.voiture-jante { fill: #c9ced4; }
+.voiture-phare { fill: #fff6c2; }
+.voiture-feu-arriere { fill: #ff2b2b; }
+
+/* La lueur du feu déborde sous la barre. */
+.site-header.en-feu {
+  border-bottom-color: #ff8a1f;
+  box-shadow: 0 10px 40px -8px rgba(255, 110, 20, 0.75);
+}
+
 .logo-text {
   font-weight: 820;
   font-stretch: 125%;

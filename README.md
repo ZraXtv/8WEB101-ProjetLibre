@@ -386,3 +386,12 @@ chargée depuis leur site (autorisé dans la CSP, pour les images seulement).
 
 Les logos restent des marques déposées. Leur usage ici est pédagogique et
 non commercial, sans lien ni approbation des constructeurs.
+
+### Sons
+
+Les détonations de l'animation cachée du logo
+(`pb_public/assets/sons/coups-de-feu.ogg`) viennent de
+[« Gunshots 8 »](https://commons.wikimedia.org/wiki/File:Gunshots_8.ogg),
+par aradlaw, sur Wikimedia Commons, dans le **domaine public**. Le bruit du
+moteur, du turbo, des pneus et l'écho sont synthétisés dans le navigateur
+(Web Audio API), sans fichier.
