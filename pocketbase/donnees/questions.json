@@ -6,7 +6,11 @@
   "difficulte": 1,
   "licence": "Public domain",
   "auteur": "Audi",
-  "source": "https://commons.wikimedia.org/wiki/File:Audi_Logo_1995.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Audi_Logo_1995.svg",
+  "infos": {
+   "fondation": 1909,
+   "pays": "Allemagne"
+  }
  },
  {
   "mode": "logo",
@@ -15,7 +19,12 @@
   "difficulte": 1,
   "licence": "Public domain",
   "auteur": "BMW",
-  "source": "https://commons.wikimedia.org/wiki/File:BMW.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:BMW.svg",
+  "infos": {
+   "fondation": 1916,
+   "pays": "Allemagne",
+   "sigle": "Bayerische Motoren Werke"
+  }
  },
  {
   "mode": "logo",
@@ -24,7 +33,11 @@
   "difficulte": 1,
   "licence": "CC BY-SA 4.0",
   "auteur": "Khaled",
-  "source": "https://commons.wikimedia.org/wiki/File:Mercedes-Logo.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Mercedes-Logo.svg",
+  "infos": {
+   "fondation": 1926,
+   "pays": "Allemagne"
+  }
  },
  {
   "mode": "logo",
@@ -33,7 +46,11 @@
   "difficulte": 1,
   "licence": "Public domain",
   "auteur": "Volkswagen",
-  "source": "https://commons.wikimedia.org/wiki/File:Volkswagen_logo_2019.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Volkswagen_logo_2019.svg",
+  "infos": {
+   "fondation": 1937,
+   "pays": "Allemagne"
+  }
  },
  {
   "mode": "logo",
@@ -42,7 +59,11 @@
   "difficulte": 1,
   "licence": "Public domain",
   "auteur": "Toyota",
-  "source": "https://commons.wikimedia.org/wiki/File:Toyota_Symbol.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Toyota_Symbol.svg",
+  "infos": {
+   "fondation": 1937,
+   "pays": "Japon"
+  }
  },
  {
   "mode": "logo",
@@ -51,7 +72,11 @@
   "difficulte": 1,
   "licence": "Public domain",
   "auteur": "Unknown author Unknown author",
-  "source": "https://commons.wikimedia.org/wiki/File:Honda.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Honda.svg",
+  "infos": {
+   "fondation": 1948,
+   "pays": "Japon"
+  }
  },
  {
   "mode": "logo",
@@ -60,7 +85,11 @@
   "difficulte": 1,
   "licence": "Public domain",
   "auteur": "Subaru Corporation",
-  "source": "https://commons.wikimedia.org/wiki/File:Subaru_logo_(transparent).svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Subaru_logo_(transparent).svg",
+  "infos": {
+   "fondation": 1953,
+   "pays": "Japon"
+  }
  },
  {
   "mode": "logo",
@@ -69,7 +98,11 @@
   "difficulte": 1,
   "licence": "Public domain",
   "auteur": "Mitsubishi Motors Corporation",
-  "source": "https://commons.wikimedia.org/wiki/File:Mitsubishi_motors_new_logo.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Mitsubishi_motors_new_logo.svg",
+  "infos": {
+   "fondation": 1970,
+   "pays": "Japon"
+  }
  },
  {
   "mode": "logo",
@@ -78,7 +111,11 @@
   "difficulte": 1,
   "licence": "Public domain",
   "auteur": "Renault",
-  "source": "https://commons.wikimedia.org/wiki/File:Renault_Logo_1982.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Renault_Logo_1982.svg",
+  "infos": {
+   "fondation": 1899,
+   "pays": "France"
+  }
  },
  {
   "mode": "logo",
@@ -87,7 +124,11 @@
   "difficulte": 1,
   "licence": "Public domain",
   "auteur": "Unknown author Unknown author",
-  "source": "https://commons.wikimedia.org/wiki/File:Citroen-logo-2009.png"
+  "source": "https://commons.wikimedia.org/wiki/File:Citroen-logo-2009.png",
+  "infos": {
+   "fondation": 1919,
+   "pays": "France"
+  }
  },
  {
   "mode": "logo",
@@ -96,7 +137,11 @@
   "difficulte": 1,
   "licence": "Public domain",
   "auteur": "Tesla",
-  "source": "https://commons.wikimedia.org/wiki/File:Tesla_Motors.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Tesla_Motors.svg",
+  "infos": {
+   "fondation": 2003,
+   "pays": "États-Unis"
+  }
  },
  {
   "mode": "logo",
@@ -105,7 +150,11 @@
   "difficulte": 1,
   "licence": "Public domain",
   "auteur": "Hyundai Motor Company",
-  "source": "https://commons.wikimedia.org/wiki/File:Hyundai_Motor_Company_logo.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Hyundai_Motor_Company_logo.svg",
+  "infos": {
+   "fondation": 1967,
+   "pays": "Corée du Sud"
+  }
  },
  {
   "mode": "logo",
@@ -114,7 +163,11 @@
   "difficulte": 1,
   "licence": "Public domain",
   "auteur": "BMW SVG by CMetalCore This W3C-unspecified vector image was created with Inkscape .",
-  "source": "https://commons.wikimedia.org/wiki/File:MINI_logo.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:MINI_logo.svg",
+  "infos": {
+   "fondation": 1959,
+   "pays": "Royaume-Uni"
+  }
  },
  {
   "mode": "logo",
@@ -123,7 +176,11 @@
   "difficulte": 1,
   "licence": "Public domain",
   "auteur": "Suzuki Motor Corporation",
-  "source": "https://commons.wikimedia.org/wiki/File:Suzuki_Motor_Corporation_logo.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Suzuki_Motor_Corporation_logo.svg",
+  "infos": {
+   "fondation": 1909,
+   "pays": "Japon"
+  }
  },
  {
   "mode": "logo",
@@ -132,7 +189,11 @@
   "difficulte": 1,
   "licence": "CC BY-SA 4.0",
   "auteur": "Rundvald",
-  "source": "https://commons.wikimedia.org/wiki/File:Ferrari-Cavalino-rampante-Saint-Briac-sur-Mer-byRundvald.jpg"
+  "source": "https://commons.wikimedia.org/wiki/File:Ferrari-Cavalino-rampante-Saint-Briac-sur-Mer-byRundvald.jpg",
+  "infos": {
+   "fondation": 1947,
+   "pays": "Italie"
+  }
  },
  {
   "mode": "logo",
@@ -141,7 +202,11 @@
   "difficulte": 1,
   "licence": "Public domain",
   "auteur": "Martin M.B.",
-  "source": "https://commons.wikimedia.org/wiki/File:Newporschecrest.jpg"
+  "source": "https://commons.wikimedia.org/wiki/File:Newporschecrest.jpg",
+  "infos": {
+   "fondation": 1931,
+   "pays": "Allemagne"
+  }
  },
  {
   "mode": "logo",
@@ -150,7 +215,11 @@
   "difficulte": 1,
   "licence": "Public domain",
   "auteur": "Unknown author Unknown author",
-  "source": "https://commons.wikimedia.org/wiki/File:Opel_Logo_1987.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Opel_Logo_1987.svg",
+  "infos": {
+   "fondation": 1862,
+   "pays": "Allemagne"
+  }
  },
  {
   "mode": "logo",
@@ -159,7 +228,11 @@
   "difficulte": 2,
   "licence": "Public domain",
   "auteur": "Skoda Auto",
-  "source": "https://commons.wikimedia.org/wiki/File:%C5%A0koda_nieuw.png"
+  "source": "https://commons.wikimedia.org/wiki/File:%C5%A0koda_nieuw.png",
+  "infos": {
+   "fondation": 1895,
+   "pays": "République tchèque"
+  }
  },
  {
   "mode": "logo",
@@ -168,7 +241,12 @@
   "difficulte": 2,
   "licence": "CC BY 2.0",
   "auteur": "Ivan Radic",
-  "source": "https://commons.wikimedia.org/wiki/File:ALFA_ROMEO_badge_on_a_car_(cropped).jpg"
+  "source": "https://commons.wikimedia.org/wiki/File:ALFA_ROMEO_badge_on_a_car_(cropped).jpg",
+  "infos": {
+   "fondation": 1910,
+   "pays": "Italie",
+   "sigle": "ALFA : Anonima Lombarda Fabbrica Automobili"
+  }
  },
  {
   "mode": "logo",
@@ -177,7 +255,11 @@
   "difficulte": 1,
   "licence": "Public domain",
   "auteur": "Vectorized by LG4761",
-  "source": "https://commons.wikimedia.org/wiki/File:Volvo_Trucks_%26_Bus_logo.jpg"
+  "source": "https://commons.wikimedia.org/wiki/File:Volvo_Trucks_%26_Bus_logo.jpg",
+  "infos": {
+   "fondation": 1927,
+   "pays": "Suède"
+  }
  },
  {
   "mode": "logo",
@@ -186,7 +268,11 @@
   "difficulte": 2,
   "licence": "Public domain",
   "auteur": "Aston Martin",
-  "source": "https://commons.wikimedia.org/wiki/File:Aston_Martin_1935.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Aston_Martin_1935.svg",
+  "infos": {
+   "fondation": 1913,
+   "pays": "Royaume-Uni"
+  }
  },
  {
   "mode": "logo",
@@ -195,7 +281,11 @@
   "difficulte": 2,
   "licence": "Public domain",
   "auteur": "inconnu",
-  "source": "https://commons.wikimedia.org/wiki/File:Rolls-Royce_Motor_Cars_logo.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Rolls-Royce_Motor_Cars_logo.svg",
+  "infos": {
+   "fondation": 1906,
+   "pays": "Royaume-Uni"
+  }
  },
  {
   "mode": "logo",
@@ -204,7 +294,11 @@
   "difficulte": 2,
   "licence": "CC BY-SA 3.0",
   "auteur": "Jakub \"flyz1\" Maciejewski",
-  "source": "https://commons.wikimedia.org/wiki/File:Maserati_-_logo.jpg"
+  "source": "https://commons.wikimedia.org/wiki/File:Maserati_-_logo.jpg",
+  "infos": {
+   "fondation": 1914,
+   "pays": "Italie"
+  }
  },
  {
   "mode": "logo",
@@ -213,7 +307,11 @@
   "difficulte": 2,
   "licence": "Public domain",
   "auteur": "Dacia / Reproduction : Kilyann Le Hen",
-  "source": "https://commons.wikimedia.org/wiki/File:Dacia_2021_logo_green.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Dacia_2021_logo_green.svg",
+  "infos": {
+   "fondation": 1966,
+   "pays": "Roumanie"
+  }
  },
  {
   "mode": "logo",
@@ -222,7 +320,11 @@
   "difficulte": 2,
   "licence": "Public domain",
   "auteur": "Alpine-Renault",
-  "source": "https://commons.wikimedia.org/wiki/File:Alpine_logo.png"
+  "source": "https://commons.wikimedia.org/wiki/File:Alpine_logo.png",
+  "infos": {
+   "fondation": 1955,
+   "pays": "France"
+  }
  },
  {
   "mode": "logo",
@@ -231,7 +333,11 @@
   "difficulte": 2,
   "licence": "Public domain",
   "auteur": "McLaren",
-  "source": "https://commons.wikimedia.org/wiki/File:McLaren_2018_logo.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:McLaren_2018_logo.svg",
+  "infos": {
+   "fondation": 1963,
+   "pays": "Royaume-Uni"
+  }
  },
  {
   "mode": "logo",
@@ -240,7 +346,11 @@
   "difficulte": 2,
   "licence": "Public domain",
   "auteur": "™/® Koenigsegg Automotive AB",
-  "source": "https://commons.wikimedia.org/wiki/File:Koenigsegg_logo.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Koenigsegg_logo.svg",
+  "infos": {
+   "fondation": 1994,
+   "pays": "Suède"
+  }
  },
  {
   "mode": "logo",
@@ -249,7 +359,11 @@
   "difficulte": 3,
   "licence": "Public domain",
   "auteur": "DaimlerChrysler AG",
-  "source": "https://commons.wikimedia.org/wiki/File:Maybach_Manufaktur_logo.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Maybach_Manufaktur_logo.svg",
+  "infos": {
+   "fondation": 1909,
+   "pays": "Allemagne"
+  }
  },
  {
   "mode": "logo",
@@ -258,7 +372,11 @@
   "difficulte": 2,
   "licence": "CC BY-SA 3.0",
   "auteur": "Luc106",
-  "source": "https://commons.wikimedia.org/wiki/File:DS_Logo.jpg"
+  "source": "https://commons.wikimedia.org/wiki/File:DS_Logo.jpg",
+  "infos": {
+   "fondation": 2014,
+   "pays": "France"
+  }
  },
  {
   "mode": "logo",
@@ -267,7 +385,11 @@
   "difficulte": 2,
   "licence": "Public domain",
   "auteur": "Unknown artist Unknown artist",
-  "source": "https://commons.wikimedia.org/wiki/File:Polestar_logo_2020.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Polestar_logo_2020.svg",
+  "infos": {
+   "fondation": 1996,
+   "pays": "Suède"
+  }
  },
  {
   "mode": "logo",
@@ -276,7 +398,11 @@
   "difficulte": 3,
   "licence": "Public domain",
   "auteur": "Unknown author Unknown author",
-  "source": "https://commons.wikimedia.org/wiki/File:Rimac_Automobili_logo.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Rimac_Automobili_logo.svg",
+  "infos": {
+   "fondation": 2009,
+   "pays": "Croatie"
+  }
  },
  {
   "mode": "logo",
@@ -285,7 +411,11 @@
   "difficulte": 3,
   "licence": "Public domain",
   "auteur": "Unknown author Unknown author",
-  "source": "https://commons.wikimedia.org/wiki/File:Detomaso_automobili_logo.png"
+  "source": "https://commons.wikimedia.org/wiki/File:Detomaso_automobili_logo.png",
+  "infos": {
+   "fondation": 1959,
+   "pays": "Italie"
+  }
  },
  {
   "mode": "logo",
@@ -294,7 +424,11 @@
   "difficulte": 1,
   "licence": "Public domain",
   "auteur": "Diego HC",
-  "source": "https://commons.wikimedia.org/wiki/File:Chevrolet-logo.png"
+  "source": "https://commons.wikimedia.org/wiki/File:Chevrolet-logo.png",
+  "infos": {
+   "fondation": 1911,
+   "pays": "États-Unis"
+  }
  },
  {
   "mode": "logo",
@@ -303,7 +437,11 @@
   "difficulte": 2,
   "licence": "Public domain",
   "auteur": "Stellantis N.V.",
-  "source": "https://commons.wikimedia.org/wiki/File:Dodge_2022_logo.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Dodge_2022_logo.svg",
+  "infos": {
+   "fondation": 1900,
+   "pays": "États-Unis"
+  }
  },
  {
   "mode": "logo",
@@ -312,7 +450,11 @@
   "difficulte": 2,
   "licence": "Public domain",
   "auteur": "Unknown author Unknown author",
-  "source": "https://commons.wikimedia.org/wiki/File:Buick_logo_1980.png"
+  "source": "https://commons.wikimedia.org/wiki/File:Buick_logo_1980.png",
+  "infos": {
+   "fondation": 1903,
+   "pays": "États-Unis"
+  }
  },
  {
   "mode": "logo",
@@ -321,7 +463,11 @@
   "difficulte": 2,
   "licence": "Public domain",
   "auteur": "Lincoln Motor Company; Ford Motor Company",
-  "source": "https://commons.wikimedia.org/wiki/File:Logo_Lincoln.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Logo_Lincoln.svg",
+  "infos": {
+   "fondation": 1917,
+   "pays": "États-Unis"
+  }
  },
  {
   "mode": "logo",
@@ -330,7 +476,11 @@
   "difficulte": 3,
   "licence": "Public domain",
   "auteur": "Unknown author Unknown author",
-  "source": "https://commons.wikimedia.org/wiki/File:Oldsmobile_logo_used_from_1981_until_1997.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Oldsmobile_logo_used_from_1981_until_1997.svg",
+  "infos": {
+   "fondation": 1897,
+   "pays": "États-Unis"
+  }
  },
  {
   "mode": "logo",
@@ -339,7 +489,11 @@
   "difficulte": 3,
   "licence": "Public domain",
   "auteur": "Андрей Перцев",
-  "source": "https://commons.wikimedia.org/wiki/File:Studebaker.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Studebaker.svg",
+  "infos": {
+   "fondation": 1852,
+   "pays": "États-Unis"
+  }
  },
  {
   "mode": "logo",
@@ -348,7 +502,12 @@
   "difficulte": 3,
   "licence": "Public domain",
   "auteur": "Bovineone at en.wikipedia",
-  "source": "https://commons.wikimedia.org/wiki/File:DeLorean_Motor_Company_logo.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:DeLorean_Motor_Company_logo.svg",
+  "infos": {
+   "fondation": 1975,
+   "pays": "États-Unis",
+   "sigle": "DMC : DeLorean Motor Company"
+  }
  },
  {
   "mode": "logo",
@@ -357,7 +516,12 @@
   "difficulte": 3,
   "licence": "Public domain",
   "auteur": "American Motors Corporation",
-  "source": "https://commons.wikimedia.org/wiki/File:American-motors.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:American-motors.svg",
+  "infos": {
+   "fondation": 1954,
+   "pays": "États-Unis",
+   "sigle": "American Motors Corporation"
+  }
  },
  {
   "mode": "logo",
@@ -366,7 +530,11 @@
   "difficulte": 1,
   "licence": "Public domain",
   "auteur": "Unknown author Unknown author",
-  "source": "https://commons.wikimedia.org/wiki/File:Mazda-Logo.png"
+  "source": "https://commons.wikimedia.org/wiki/File:Mazda-Logo.png",
+  "infos": {
+   "fondation": 1920,
+   "pays": "Japon"
+  }
  },
  {
   "mode": "logo",
@@ -375,7 +543,11 @@
   "difficulte": 2,
   "licence": "Public domain",
   "auteur": "Lexus",
-  "source": "https://commons.wikimedia.org/wiki/File:LexusLogoDileo.png"
+  "source": "https://commons.wikimedia.org/wiki/File:LexusLogoDileo.png",
+  "infos": {
+   "fondation": 1989,
+   "pays": "Japon"
+  }
  },
  {
   "mode": "logo",
@@ -384,7 +556,11 @@
   "difficulte": 3,
   "licence": "Public domain",
   "auteur": "Daihatsu",
-  "source": "https://commons.wikimedia.org/wiki/File:Daihatsu_logo_1998.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Daihatsu_logo_1998.svg",
+  "infos": {
+   "fondation": 1907,
+   "pays": "Japon"
+  }
  },
  {
   "mode": "logo",
@@ -393,7 +569,11 @@
   "difficulte": 3,
   "licence": "Public domain",
   "auteur": "KG Mobility",
-  "source": "https://commons.wikimedia.org/wiki/File:KG_Mobility_brand_logo.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:KG_Mobility_brand_logo.svg",
+  "infos": {
+   "fondation": 1954,
+   "pays": "Corée du Sud"
+  }
  },
  {
   "mode": "logo",
@@ -402,7 +582,12 @@
   "difficulte": 3,
   "licence": "CC0",
   "auteur": "Aiman Zaharuddin",
-  "source": "https://commons.wikimedia.org/wiki/File:PROTON_Holdings.png"
+  "source": "https://commons.wikimedia.org/wiki/File:PROTON_Holdings.png",
+  "infos": {
+   "fondation": 1983,
+   "pays": "Malaisie",
+   "sigle": "Perusahaan Otomobil Nasional (« constructeur automobile national »)"
+  }
  },
  {
   "mode": "logo",
@@ -411,7 +596,12 @@
   "difficulte": 3,
   "licence": "Public domain",
   "auteur": "Ayzkao",
-  "source": "https://commons.wikimedia.org/wiki/File:Perodua_Logo_(2008_-_Present).svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Perodua_Logo_(2008_-_Present).svg",
+  "infos": {
+   "fondation": 1993,
+   "pays": "Malaisie",
+   "sigle": "Perusahaan Otomobil Kedua (« deuxième constructeur automobile »)"
+  }
  },
  {
   "mode": "logo",
@@ -420,7 +610,11 @@
   "difficulte": 3,
   "licence": "Public domain",
   "auteur": "Chery",
-  "source": "https://commons.wikimedia.org/wiki/File:Chery_logo.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Chery_logo.svg",
+  "infos": {
+   "fondation": 1997,
+   "pays": "Chine"
+  }
  },
  {
   "mode": "logo",
@@ -429,7 +623,11 @@
   "difficulte": 3,
   "licence": "Public domain",
   "auteur": "Great Wall Motor Company Limited",
-  "source": "https://commons.wikimedia.org/wiki/File:GWM_2025_logo.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:GWM_2025_logo.svg",
+  "infos": {
+   "fondation": 1984,
+   "pays": "Chine"
+  }
  },
  {
   "mode": "logo",
@@ -438,7 +636,11 @@
   "difficulte": 3,
   "licence": "Public domain",
   "auteur": "XPeng Motor",
-  "source": "https://commons.wikimedia.org/wiki/File:XPeng_logo.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:XPeng_logo.svg",
+  "infos": {
+   "fondation": 2014,
+   "pays": "Chine"
+  }
  },
  {
   "mode": "logo",
@@ -447,7 +649,11 @@
   "difficulte": 3,
   "licence": "Public domain",
   "auteur": "Original: NIO (car company) Vectorization: Unknown Unknown",
-  "source": "https://commons.wikimedia.org/wiki/File:NIO_logo.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:NIO_logo.svg",
+  "infos": {
+   "fondation": 2014,
+   "pays": "Chine"
+  }
  },
  {
   "mode": "logo",
@@ -456,7 +662,11 @@
   "difficulte": 3,
   "licence": "CC BY-SA 4.0",
   "auteur": "292Jacob",
-  "source": "https://commons.wikimedia.org/wiki/File:Changan_icon.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Changan_icon.svg",
+  "infos": {
+   "fondation": 1862,
+   "pays": "Chine"
+  }
  },
  {
   "mode": "logo",
@@ -465,7 +675,11 @@
   "difficulte": 2,
   "licence": "Public domain",
   "auteur": "AvtoVAZ",
-  "source": "https://commons.wikimedia.org/wiki/File:Lada_company_logo_image.png"
+  "source": "https://commons.wikimedia.org/wiki/File:Lada_company_logo_image.png",
+  "infos": {
+   "fondation": 1966,
+   "pays": "Russie"
+  }
  },
  {
   "mode": "logo",
@@ -474,7 +688,11 @@
   "difficulte": 3,
   "licence": "Public domain",
   "auteur": "Nik made",
-  "source": "https://commons.wikimedia.org/wiki/File:Logo_ao_moskvich.jpg"
+  "source": "https://commons.wikimedia.org/wiki/File:Logo_ao_moskvich.jpg",
+  "infos": {
+   "fondation": 1929,
+   "pays": "Russie"
+  }
  },
  {
   "mode": "logo",
@@ -483,7 +701,12 @@
   "difficulte": 3,
   "licence": "Public domain",
   "auteur": "Zaz motors",
-  "source": "https://commons.wikimedia.org/wiki/File:Zaz-logo.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Zaz-logo.svg",
+  "infos": {
+   "fondation": 1923,
+   "pays": "Ukraine",
+   "sigle": "Zaporizkyi Avtomobilebudivnyi Zavod (usine automobile de Zaporijia)"
+  }
  },
  {
   "mode": "logo",
@@ -492,7 +715,11 @@
   "difficulte": 3,
   "licence": "CC BY-SA 4.0",
   "auteur": "http://autoshowserbia.info/manufacturer_logos/zastava.jpg",
-  "source": "https://commons.wikimedia.org/wiki/File:Logo_de_l%27entreprise_automobile_Zastava.jpg"
+  "source": "https://commons.wikimedia.org/wiki/File:Logo_de_l%27entreprise_automobile_Zastava.jpg",
+  "infos": {
+   "fondation": 1853,
+   "pays": "Serbie"
+  }
  },
  {
   "mode": "logo",
@@ -501,7 +728,12 @@
   "difficulte": 3,
   "licence": "CC BY-SA 4.0",
   "auteur": "292Jacob",
-  "source": "https://commons.wikimedia.org/wiki/File:Iran_Khodro_symbol.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Iran_Khodro_symbol.svg",
+  "infos": {
+   "fondation": 1962,
+   "pays": "Iran",
+   "sigle": "IKCO : Iran Khodro Company"
+  }
  },
  {
   "mode": "logo",
@@ -510,7 +742,12 @@
   "difficulte": 3,
   "licence": "Public domain",
   "auteur": "TOGG",
-  "source": "https://commons.wikimedia.org/wiki/File:TOGG_logo.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:TOGG_logo.svg",
+  "infos": {
+   "fondation": 2018,
+   "pays": "Turquie",
+   "sigle": "Türkiye'nin Otomobili Girişim Grubu"
+  }
  },
  {
   "mode": "logo",
@@ -519,7 +756,12 @@
   "difficulte": 3,
   "licence": "CC0",
   "auteur": "WXDS",
-  "source": "https://commons.wikimedia.org/wiki/File:Simca_logo_1970.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Simca_logo_1970.svg",
+  "infos": {
+   "fondation": 1934,
+   "pays": "France",
+   "sigle": "Société Industrielle de Mécanique et Carrosserie Automobile"
+  }
  },
  {
   "mode": "logo",
@@ -528,7 +770,11 @@
   "difficulte": 3,
   "licence": "Public domain",
   "auteur": "Talbot Automotive Brand - upload: Giov.c",
-  "source": "https://commons.wikimedia.org/wiki/File:Talbot_Automotive_Brand_Logo.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Talbot_Automotive_Brand_Logo.svg",
+  "infos": {
+   "fondation": 1903,
+   "pays": "Royaume-Uni"
+  }
  },
  {
   "mode": "logo",
@@ -537,7 +783,11 @@
   "difficulte": 3,
   "licence": "Public domain",
   "auteur": "Unknown author Unknown author",
-  "source": "https://commons.wikimedia.org/wiki/File:Autobianchi-Logo.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Autobianchi-Logo.svg",
+  "infos": {
+   "fondation": 1955,
+   "pays": "Italie"
+  }
  },
  {
   "mode": "logo",
@@ -546,7 +796,11 @@
   "difficulte": 3,
   "licence": "Public domain",
   "auteur": "Ernst Böhm",
-  "source": "https://commons.wikimedia.org/wiki/File:Horch.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Horch.svg",
+  "infos": {
+   "fondation": 1899,
+   "pays": "Allemagne"
+  }
  },
  {
   "mode": "logo",
@@ -555,7 +809,11 @@
   "difficulte": 3,
   "licence": "CC BY-SA 4.0",
   "auteur": "Borgward Company",
-  "source": "https://commons.wikimedia.org/wiki/File:Borgward-logo.png"
+  "source": "https://commons.wikimedia.org/wiki/File:Borgward-logo.png",
+  "infos": {
+   "fondation": 1929,
+   "pays": "Allemagne"
+  }
  },
  {
   "mode": "logo",
@@ -564,7 +822,12 @@
   "difficulte": 3,
   "licence": "CC BY-SA 3.0",
   "auteur": "Hacki1000",
-  "source": "https://commons.wikimedia.org/wiki/File:Rheinstahl-Hanomag_Logo.png"
+  "source": "https://commons.wikimedia.org/wiki/File:Rheinstahl-Hanomag_Logo.png",
+  "infos": {
+   "fondation": 1871,
+   "pays": "Allemagne",
+   "sigle": "HANnoversche MAschinenbau AG"
+  }
  },
  {
   "mode": "logo",
@@ -573,7 +836,11 @@
   "difficulte": 2,
   "licence": "CC0",
   "auteur": "Kai xzzrs",
-  "source": "https://commons.wikimedia.org/wiki/File:Bentley.svg"
+  "source": "https://commons.wikimedia.org/wiki/File:Bentley.svg",
+  "infos": {
+   "fondation": 1919,
+   "pays": "Royaume-Uni"
+  }
  },
  {
   "mode": "piece",
