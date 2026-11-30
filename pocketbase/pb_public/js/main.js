@@ -1512,6 +1512,32 @@ function programmerTraineeDeFeu(entete, foyer) {
   });
 }
 
+/* Son de l'easter egg : synthétisé en direct (Web Audio API), aucun fichier.
+   Les navigateurs n'autorisent le son qu'après un clic ou une touche dans la
+   page (un survol ne suffit pas) : le contexte audio est donc créé, ou
+   réveillé, au premier geste de l'utilisateur. Sans ce geste, l'animation se
+   joue en silence. */
+const audioFeu = { contexte: null };
+
+function deverrouillerAudio() {
+  const Contexte = window.AudioContext || window.webkitAudioContext;
+  if (!Contexte) return;
+  if (!audioFeu.contexte) audioFeu.contexte = new Contexte();
+  if (audioFeu.contexte.state === "suspended") audioFeu.contexte.resume().catch(() => {});
+}
+
+function initAudioFeu() {
+  for (const type of ["pointerdown", "keydown"]) {
+    document.addEventListener(type, deverrouillerAudio, { once: true, capture: true });
+  }
+}
+
+/** Contexte audio prêt à jouer, ou null (pas encore de geste, ou pas de Web Audio). */
+function contexteAudioPret() {
+  const contexte = audioFeu.contexte;
+  return contexte && contexte.state === "running" ? contexte : null;
+}
+
 /** Rangée de flammes au bas de l'en-tête, créée au premier embrasement.
     Chaque flamme a sa taille et son rythme, pour un feu moins régulier. */
 function creerFlammes(entete) {
@@ -1584,6 +1610,7 @@ function initLogoEnFeu() {
   const logo = document.querySelector(".site-header .logo");
   const entete = document.querySelector(".site-header");
   if (!logo || !entete) return;
+  initAudioFeu();
   let montee = null;
   let allumage = null;
 
