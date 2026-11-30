@@ -1492,7 +1492,25 @@ function initFormulaireInscription() {
 const EASTER_EGG = {
   attenteMs: 600,    // un survol bref garde le petit coup d'accélérateur habituel
   allumageMs: 5000,  // durée de survol avant l'embrasement
+  traverseeS: 1.6,   // durée de la traversée (= animation « traversee » du CSS)
+  voiturePx: 96,     // largeur de la voiture (= attribut width du SVG)
 };
+
+/** Fait partir la voiture : chaque flamme et chaque braise attend que
+    l'arrière de la voiture soit passé à sa hauteur. La voiture va de
+    -voiturePx (avant au bord gauche) à la largeur de la barre (arrière au
+    bord droit), à vitesse constante. */
+function programmerTraineeDeFeu(entete, foyer) {
+  const largeur = entete.clientWidth;
+  const { traverseeS, voiturePx } = EASTER_EGG;
+  const passage = (fraction) => (traverseeS * (fraction * largeur + voiturePx)) / (largeur + voiturePx);
+  foyer.querySelectorAll(".flamme, .braise").forEach((element) => {
+    const fraction = Number(element.dataset.x);
+    // Flammes : juste derrière le pare-chocs arrière ; braises : un peu après.
+    const retard = element.classList.contains("braise") ? Math.random() * 1.5 : -0.08;
+    element.style.setProperty("--a", `${Math.max(0, passage(fraction) + retard).toFixed(2)}s`);
+  });
+}
 
 /** Rangée de flammes au bas de l'en-tête, créée au premier embrasement.
     Chaque flamme a sa taille et son rythme, pour un feu moins régulier. */
@@ -1505,7 +1523,8 @@ function creerFlammes(entete) {
   for (let i = 0; i < nombre; i++) {
     const flamme = el("span", "flamme");
     const hasard = (min, max) => min + Math.random() * (max - min);
-    flamme.style.setProperty("--x", `${((i + hasard(0.2, 0.8)) / nombre) * 100}%`);
+    flamme.dataset.x = String((i + hasard(0.2, 0.8)) / nombre);
+    flamme.style.setProperty("--x", `${Number(flamme.dataset.x) * 100}%`);
     flamme.style.setProperty("--l", `${hasard(34, 70)}px`);
     flamme.style.setProperty("--h", `${hasard(48, 96)}px`);
     flamme.style.setProperty("--d", `${hasard(0.5, 1.1)}s`);
@@ -1516,7 +1535,8 @@ function creerFlammes(entete) {
   for (let i = 0; i < 24; i++) {
     const braise = el("span", "braise");
     const hasard = (min, max) => min + Math.random() * (max - min);
-    braise.style.setProperty("--x", `${hasard(0, 100)}%`);
+    braise.dataset.x = String(hasard(0, 1));
+    braise.style.setProperty("--x", `${Number(braise.dataset.x) * 100}%`);
     braise.style.setProperty("--dx", `${hasard(-30, 30)}px`);
     braise.style.setProperty("--d", `${hasard(1.2, 2.6)}s`);
     braise.style.setProperty("--r", `${-hasard(0, 2.6)}s`);
@@ -1566,7 +1586,7 @@ function initLogoEnFeu() {
     montee = setTimeout(() => logo.classList.add("regime-monte"), EASTER_EGG.attenteMs);
     allumage = setTimeout(() => {
       logo.classList.add("rupteur");
-      creerFlammes(entete);
+      programmerTraineeDeFeu(entete, creerFlammes(entete));
       entete.classList.add("en-feu");
     }, EASTER_EGG.allumageMs);
   });

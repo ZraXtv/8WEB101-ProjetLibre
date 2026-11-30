@@ -253,24 +253,19 @@ main {
    bas de l'en-tête, derrière les liens. */
 .nav-contenu { position: relative; z-index: 1; }
 
-/* Le feu prend vite en grandissant depuis le bas, et s'éteint lentement
-   quand la souris quitte le logo. */
+/* Le feu s'allume au passage de la voiture (chaque flamme a son retard,
+   --a, calculé en JavaScript) et s'éteint lentement quand la souris quitte
+   le logo. */
 .flammes {
   position: absolute;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
   opacity: 0;
-  transform: scaleY(0.3);
-  transform-origin: 50% 100%;
-  transition: opacity 1.4s ease, transform 1.4s ease;
+  transition: opacity 1.4s ease;
 }
 
-.site-header.en-feu .flammes {
-  opacity: 1;
-  transform: scaleY(1);
-  transition: opacity 0.3s ease, transform 0.6s cubic-bezier(0.2, 1.4, 0.4, 1);
-}
+.site-header.en-feu .flammes { opacity: 1; transition: none; }
 
 .site-header { transition: box-shadow 1.4s ease, border-color 1.4s ease; }
 
@@ -285,7 +280,19 @@ main {
   height: var(--h);
   margin-left: calc(var(--l) / -2);
   transform-origin: 50% 100%;
-  animation: flamboie var(--d) ease-in-out var(--r) infinite alternate;
+}
+
+/* « allume » en second : jusqu'au passage de la voiture, la flamme reste
+   invisible (opacité 0, maintenue par « both »), puis elle brûle. */
+.site-header.en-feu .flamme {
+  animation:
+    flamboie var(--d) ease-in-out var(--r) infinite alternate,
+    allume 0.2s ease-out var(--a) both;
+}
+
+@keyframes allume {
+  from { opacity: 0; filter: brightness(1.8); }
+  to { opacity: 1; filter: brightness(1); }
 }
 
 .flamme::before,
@@ -325,8 +332,11 @@ main {
   border-radius: 50%;
   background: #ffe066;
   box-shadow: 0 0 6px 2px rgba(255, 150, 30, 0.8);
-  animation: braise var(--d) ease-out var(--r) infinite;
+  opacity: 0;
 }
+
+/* Les braises s'envolent une fois la voiture passée. */
+.site-header.en-feu .braise { animation: braise var(--d) ease-out var(--a) infinite; }
 
 @keyframes braise {
   from { transform: translate(0, 0) scale(1); opacity: 1; }
