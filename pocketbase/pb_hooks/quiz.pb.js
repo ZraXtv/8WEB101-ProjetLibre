@@ -488,6 +488,42 @@ routerAdd("GET", "/api/quiz/admin/questions", (e) => {
   })));
 });
 
+/* Modification groupée (page d'administration) : { ids: [...], actif?,
+   difficulte? }. Tout ou rien, dans une transaction : une question
+   introuvable annule l'ensemble. */
+routerAdd("POST", "/api/quiz/admin/questions/lot", (e) => {
+  const q = require(`${__hooks}/quiz/commun.js`);
+  if (!q.estAdmin(e)) return q.erreur(e, 403, "Accès réservé aux administrateurs.");
+
+  const corps = e.requestInfo().body || {};
+  const ids = Array.isArray(corps.ids) ? [...new Set(corps.ids.map(String))] : [];
+  if (!ids.length) return q.erreur(e, 400, "Aucune question sélectionnée.");
+  if (ids.length > 2000) return q.erreur(e, 400, "Trop de questions d'un coup.");
+  const avecActif = "actif" in corps, avecDifficulte = "difficulte" in corps;
+  if (!avecActif && !avecDifficulte) return q.erreur(e, 400, "Rien à modifier.");
+  const difficulte = Number(corps.difficulte);
+  if (avecDifficulte && [1, 2, 3].indexOf(difficulte) === -1) {
+    return q.erreur(e, 400, "La difficulté doit valoir 1, 2 ou 3.");
+  }
+
+  let statut = 200, resultat = null;
+  try {
+    $app.runInTransaction((tx) => {
+      for (const id of ids) {
+        const question = tx.findRecordById("questions", id);
+        if (avecActif) question.set("actif", !!corps.actif);
+        if (avecDifficulte) question.set("difficulte", difficulte);
+        tx.save(question);
+      }
+    });
+    resultat = { modifiees: ids.length };
+  } catch (_) {
+    statut = 404;
+    resultat = { erreur: "Une des questions est introuvable : rien n'a été modifié." };
+  }
+  return e.json(statut, resultat);
+});
+
 routerAdd("PATCH", "/api/quiz/admin/questions/{id}", (e) => {
   const q = require(`${__hooks}/quiz/commun.js`);
   if (!q.estAdmin(e)) return q.erreur(e, 403, "Accès réservé aux administrateurs.");
