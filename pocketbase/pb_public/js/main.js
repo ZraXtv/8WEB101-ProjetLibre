@@ -1528,7 +1528,29 @@ function deverrouillerAudio() {
   if (!audioFeu.contexte) audioFeu.contexte = new Contexte();
   if (audioFeu.contexte.state === "suspended") audioFeu.contexte.resume().catch(() => {});
   chargerFichierSupra(audioFeu.contexte);
+  chargerCoupsDeFeu(audioFeu.contexte);
   preparerMoteurSupra();
+}
+
+/* Vraies détonations pour les pétarades : « Gunshots 8 » d'aradlaw,
+   domaine public (Wikimedia Commons). Le fichier contient 6 coups ; on en
+   joue un au hasard à chaque pétarade. */
+const COUPS_DE_FEU = {
+  chemin: "assets/sons/coups-de-feu.ogg",
+  debuts: [0.16, 0.645, 1.46, 2.3, 3.12, 3.94], // début de chaque coup (s)
+  duree: 0.42,
+};
+
+/** Décode le fichier une fois ; le tampon est gardé dans audioFeu.coups
+    (null si le navigateur ne lit pas l'OGG : les pétarades synthétisées
+    prennent alors le relais). */
+function chargerCoupsDeFeu(contexte) {
+  if (audioFeu.chargementCoups) return;
+  audioFeu.chargementCoups = fetch(COUPS_DE_FEU.chemin, { cache: "force-cache" })
+    .then((reponse) => (reponse.ok ? reponse.arrayBuffer() : null))
+    .then((donnees) => (donnees ? contexte.decodeAudioData(donnees) : null))
+    .then((tampon) => { audioFeu.coups = tampon; })
+    .catch(() => { audioFeu.coups = null; });
 }
 
 /* Le moteur demande ~0,3 s de calcul : il est préparé à l'avance (après le
@@ -1541,13 +1563,15 @@ function preparerMoteurSupra() {
 }
 
 /* Enregistrement facultatif : déposer un fichier dans pb_public/assets/sons/
-   (licence à vérifier par celui qui l'ajoute). S'il existe, il remplace la
-   synthèse ; « debutS » saute le début du fichier (le moment fort doit
-   tomber pendant la traversée). Sans fichier, le son est synthétisé. */
-const FICHIER_SUPRA = { chemin: "assets/sons/supra.mp3", debutS: 0, volume: 0.8 };
+   (licence à vérifier par celui qui l'ajoute) et passer « actif » à true. Il
+   remplace alors la synthèse ; « debutS » saute le début du fichier (le
+   moment fort doit tomber pendant la traversée). Désactivé par défaut : pas
+   de requête vers un fichier absent (erreur 404 dans la console). */
+const FICHIER_SUPRA = { actif: false, chemin: "assets/sons/supra.mp3", debutS: 0, volume: 0.8 };
 
 /** Charge et décode le fichier une seule fois ; résout en null s'il manque. */
 function chargerFichierSupra(contexte) {
+  if (!FICHIER_SUPRA.actif) return Promise.resolve(null);
   if (!audioFeu.fichier) {
     audioFeu.fichier = fetch(FICHIER_SUPRA.chemin, { cache: "force-cache" })
       .then((reponse) => (reponse.ok ? reponse.arrayBuffer() : null))
@@ -1656,8 +1680,25 @@ function jouerBruitsSupra(contexte, t0, sortie) {
   souffle.connect(filtreSouffle).connect(gainSouffle).connect(sortie);
   souffle.start(t0 + SON_SUPRA.passageVitesse);
 
-  // Chaque pétarade : un claquement sec (bruit court, aigus) et une
-  // détonation grave qui retombe très vite.
+  // Pétarades enregistrées : un coup au hasard, un peu plus aigu ou plus
+  // grave et plus ou moins fort à chaque fois.
+  const coups = audioFeu.coups;
+  if (coups) {
+    for (const instant of SON_SUPRA.petarades) {
+      const source = contexte.createBufferSource();
+      source.buffer = coups;
+      source.playbackRate.value = 0.85 + Math.random() * 0.35;
+      const gain = contexte.createGain();
+      gain.gain.value = 0.35 + Math.random() * 0.25;
+      source.connect(gain).connect(sortie);
+      const debut = COUPS_DE_FEU.debuts[Math.floor(Math.random() * COUPS_DE_FEU.debuts.length)];
+      source.start(t0 + instant, Math.max(0, debut - 0.005), COUPS_DE_FEU.duree);
+    }
+    return;
+  }
+
+  // À défaut : pétarades synthétisées, un claquement sec (bruit court,
+  // aigus) et une détonation grave qui retombe très vite.
   for (const instant of SON_SUPRA.petarades) {
     const t = t0 + instant;
     const claquement = bruitBlanc(contexte, 0.06);
