@@ -72,5 +72,31 @@ routerUse((e) => {
   // Revalidation à chaque chargement (304 si inchangé) : avec un max-age, un
   // ancien main.js resterait en cache face à une API mise à jour.
   else if (/\.(html|css|js)$/.test(chemin) || chemin.endsWith("/")) h.set("Cache-Control", "no-cache");
+
+  // Page introuvable : plutôt que la réponse brute de PocketBase, la page
+  // 404.html du site (avec son chien). Seulement pour les pages, pas l'API ni
+  // le tableau de bord, et après les en-têtes ci-dessus (CSP comprise).
+  if (e.request.method === "GET" && !chemin.startsWith("/api/") && !chemin.startsWith("/_/")) {
+    const racine = `${__hooks}/../pb_public`;
+    let fichier;
+    try {
+      fichier = decodeURIComponent(chemin);
+    } catch (_) {
+      fichier = chemin;
+    }
+    if (fichier.endsWith("/")) fichier += "index.html";
+    let existe = !fichier.includes("..");
+    if (existe) {
+      try {
+        existe = !$os.stat(racine + fichier).isDir();
+      } catch (_) {
+        existe = false;
+      }
+    }
+    if (!existe) {
+      h.set("Cache-Control", "no-cache");
+      return e.html(404, toString($os.readFile(`${racine}/404.html`)));
+    }
+  }
   return e.next();
 });

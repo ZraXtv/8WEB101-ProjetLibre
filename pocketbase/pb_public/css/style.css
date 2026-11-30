@@ -1284,6 +1284,19 @@ tbody tr:hover { background: var(--surface-2); }
 .etat-vide p { color: var(--texte-doux); max-width: 30rem; }
 .etat-vide .btn { margin-top: 0.8rem; }
 
+/* Chiens de httpstatusdogs.com, sur les pages et messages d'erreur. */
+.chien-http {
+  width: min(100%, 22rem);
+  height: auto;
+  border-radius: var(--r-md);
+  box-shadow: var(--ombre-md);
+  margin-bottom: 0.6rem;
+}
+.page-erreur { padding-top: clamp(1.5rem, 5vw, 3rem); }
+.page-erreur h1 { font-size: clamp(1.7rem, 1.3rem + 1.6vw, 2.4rem); }
+.credit-chien { margin-top: 1.2rem; font-size: 12px; }
+.credit-chien a { color: var(--texte-doux); }
+
 .squelette {
   border-radius: var(--r-md);
   background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 37%, var(--surface-2) 63%);
