@@ -1426,89 +1426,199 @@ function traiterFileVignettes() {
   }
 }
 
+/* La page d'administration garde toutes les questions en mémoire et
+   redessine le tableau à chaque changement de filtre : un seul appel à l'API
+   au chargement. */
+const admin = {
+  questions: [],
+  filtres: { texte: "", mode: "", etat: "", difficulte: "" },
+};
+
+// Taux de réussite jugé assez fiable à partir de ce nombre de réponses.
+const ADMIN_MIN_REPONSES = 5;
+
+function sansAccents(texte) {
+  return String(texte).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+function questionsFiltrees() {
+  const { texte, mode, etat, difficulte } = admin.filtres;
+  const recherche = sansAccents(texte.trim());
+  return admin.questions.filter((q) => (!recherche || sansAccents(q.reponse).includes(recherche))
+    && (!mode || q.mode === mode)
+    && (!etat || (etat === "actives") === q.actif)
+    && (!difficulte || q.difficulte === Number(difficulte)));
+}
+
+function tauxReussite(question) {
+  return question.posees ? question.bonnes / question.posees : null;
+}
+
+/* Avertissement quand la réussite contredit la difficulté : une question
+   « difficile » réussie 9 fois sur 10 est sans doute facile. Seulement avec
+   assez de réponses pour que le taux veuille dire quelque chose. */
+function alerteCalibrage(question) {
+  const taux = tauxReussite(question);
+  if (taux === null || question.posees < ADMIN_MIN_REPONSES) return null;
+  if (taux >= 0.85 && question.difficulte > 1) return { classe: "trop-facile", texte: "Plus facile que prévu" };
+  if (taux <= 0.25 && question.difficulte < 3) return { classe: "trop-dure", texte: "Plus dure que prévu" };
+  return null;
+}
+
+function celluleReussite(question) {
+  const td = el("td", "cellule-reussite");
+  const taux = tauxReussite(question);
+  if (taux === null) {
+    td.appendChild(el("span", "texte-doux", "—"));
+    return td;
+  }
+  td.appendChild(document.createTextNode(`${Math.round(taux * 100)} %`));
+  td.appendChild(el("span", "texte-doux", ` (${question.bonnes}/${question.posees})`));
+  const alerte = alerteCalibrage(question);
+  if (alerte) td.appendChild(el("span", `etiquette alerte-calibrage ${alerte.classe}`, alerte.texte));
+  return td;
+}
+
+function ligneQuestionAdmin(question) {
+  const tr = el("tr");
+  if (!question.actif) tr.classList.add("inactive");
+
+  const celluleImage = el("td");
+  const vignette = el("img");
+  vignette.alt = "";
+  vignette.width = 64;
+  // Terminologie : pas d'image, pas de requête.
+  if (question.image) vignetteDifferee(vignette, question.id);
+  celluleImage.appendChild(vignette);
+  tr.appendChild(celluleImage);
+
+  tr.appendChild(el("td", null, libelleMode(question.mode)));
+  tr.appendChild(el("td", "cellule-reponse", question.reponse));
+
+  const celluleDifficulte = el("td");
+  const selection = el("select");
+  selection.setAttribute("aria-label", `Difficulté de ${question.reponse}`);
+  [[1, "Facile"], [2, "Moyen"], [3, "Difficile"]].forEach(([valeur, libelle]) => {
+    const option = el("option", null, libelle);
+    option.value = String(valeur);
+    if (question.difficulte === valeur) option.selected = true;
+    selection.appendChild(option);
+  });
+  selection.addEventListener("change", async () => {
+    const precedente = question.difficulte;
+    try {
+      await api(`/admin/questions/${question.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ difficulte: Number(selection.value) }),
+      });
+      question.difficulte = Number(selection.value);
+      toast("Difficulté mise à jour.", "succes");
+      afficherAdmin();
+    } catch (erreur) {
+      toast(erreur.message, "erreur");
+      selection.value = String(precedente);
+    }
+  });
+  celluleDifficulte.appendChild(selection);
+  tr.appendChild(celluleDifficulte);
+
+  tr.appendChild(el("td", null, String(question.posees)));
+  tr.appendChild(celluleReussite(question));
+  tr.appendChild(el("td", "texte-doux", question.licence || "—"));
+
+  const celluleActif = el("td");
+  const bascule = el("input");
+  bascule.type = "checkbox";
+  bascule.checked = Boolean(question.actif);
+  bascule.setAttribute("aria-label", `Activer ${question.reponse}`);
+  bascule.addEventListener("change", async () => {
+    try {
+      await api(`/admin/questions/${question.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ actif: bascule.checked }),
+      });
+      question.actif = bascule.checked;
+      tr.classList.toggle("inactive", !question.actif);
+      afficherStatsAdmin();
+      toast(bascule.checked ? "Question activée." : "Question désactivée.", "succes");
+    } catch (erreur) {
+      toast(erreur.message, "erreur");
+      bascule.checked = !bascule.checked;
+    }
+  });
+  celluleActif.appendChild(bascule);
+  tr.appendChild(celluleActif);
+  return tr;
+}
+
+function afficherStatsAdmin() {
+  const zoneStats = document.getElementById("admin-stats");
+  const actives = admin.questions.filter((q) => q.actif).length;
+  const aRevoir = admin.questions.filter(alerteCalibrage).length;
+  const parMode = {};
+  admin.questions.forEach((q) => { parMode[q.mode] = (parMode[q.mode] || 0) + 1; });
+  zoneStats.replaceChildren(
+    carteStat(String(admin.questions.length), "questions au total"),
+    carteStat(String(actives), "questions actives"),
+    carteStat(String(aRevoir), "à recalibrer"),
+    ...Object.entries(parMode).map(([mode, n]) => carteStat(String(n), libelleMode(mode))),
+  );
+}
+
+function afficherAdmin() {
+  const corps = document.getElementById("corps-questions");
+  const liste = questionsFiltrees();
+  document.getElementById("admin-compte").textContent =
+    `${liste.length} question${liste.length > 1 ? "s" : ""} sur ${admin.questions.length}`;
+  if (!liste.length) {
+    const tr = el("tr");
+    const td = el("td", "admin-vide", "Aucune question ne correspond à ces filtres.");
+    td.colSpan = 8;
+    tr.appendChild(td);
+    corps.replaceChildren(tr);
+    return;
+  }
+  corps.replaceChildren(...liste.map(ligneQuestionAdmin));
+}
+
+function initFiltresAdmin() {
+  const selectMode = document.getElementById("admin-filtre-mode");
+  Object.keys(MODES).forEach((mode) => selectMode.appendChild(new Option(libelleMode(mode), mode)));
+
+  const champs = {
+    texte: document.getElementById("admin-recherche"),
+    mode: selectMode,
+    etat: document.getElementById("admin-filtre-etat"),
+    difficulte: document.getElementById("admin-filtre-difficulte"),
+  };
+  for (const [cle, champ] of Object.entries(champs)) {
+    champ.addEventListener(cle === "texte" ? "input" : "change", () => {
+      admin.filtres[cle] = champ.value;
+      afficherAdmin();
+    });
+  }
+  document.getElementById("admin-reinitialiser").addEventListener("click", () => {
+    for (const [cle, champ] of Object.entries(champs)) {
+      champ.value = "";
+      admin.filtres[cle] = "";
+    }
+    afficherAdmin();
+  });
+}
+
 async function chargerAdmin() {
   const corps = document.getElementById("corps-questions");
   if (!corps) return;
 
-  let questions = [];
   try {
-    questions = await api("/admin/questions");
-  } catch {
-    questions = [];
+    admin.questions = await api("/admin/questions");
+  } catch (erreur) {
+    toast(erreur.message, "erreur");
+    admin.questions = [];
   }
-
-  const zoneStats = document.getElementById("admin-stats");
-  const actives = questions.filter((q) => q.actif).length;
-  const parMode = {};
-  questions.forEach((q) => { parMode[q.mode] = (parMode[q.mode] || 0) + 1; });
-
-  zoneStats.replaceChildren(
-    carteStat(String(questions.length), "questions au total"),
-    carteStat(String(actives), "questions actives"),
-    ...Object.entries(parMode).map(([mode, n]) => carteStat(String(n), libelleMode(mode))),
-  );
-
-  corps.replaceChildren(...questions.map((question) => {
-    const tr = el("tr");
-
-    const celluleImage = el("td");
-    const vignette = el("img");
-    vignette.alt = "";
-    vignette.width = 64;
-    // Terminologie : pas d'image, pas de requête.
-    if (question.image) vignetteDifferee(vignette, question.id);
-    celluleImage.appendChild(vignette);
-    tr.appendChild(celluleImage);
-
-    tr.appendChild(el("td", null, libelleMode(question.mode)));
-    tr.appendChild(el("td", null, question.reponse));
-
-    const celluleDifficulte = el("td");
-    const selection = el("select");
-    [[1, "Facile"], [2, "Moyen"], [3, "Difficile"]].forEach(([valeur, libelle]) => {
-      const option = el("option", null, libelle);
-      option.value = String(valeur);
-      if (question.difficulte === valeur) option.selected = true;
-      selection.appendChild(option);
-    });
-    selection.addEventListener("change", async () => {
-      try {
-        await api(`/admin/questions/${question.id}`, {
-          method: "PATCH",
-          body: JSON.stringify({ difficulte: Number(selection.value) }),
-        });
-        toast("Difficulté mise à jour.", "succes");
-      } catch (erreur) {
-        toast(erreur.message, "erreur");
-      }
-    });
-    celluleDifficulte.appendChild(selection);
-    tr.appendChild(celluleDifficulte);
-
-    tr.appendChild(el("td", null, question.licence || "—"));
-
-    const celluleActif = el("td");
-    const bascule = el("input");
-    bascule.type = "checkbox";
-    bascule.checked = Boolean(question.actif);
-    bascule.setAttribute("aria-label", `Activer ${question.reponse}`);
-    bascule.addEventListener("change", async () => {
-      try {
-        await api(`/admin/questions/${question.id}`, {
-          method: "PATCH",
-          body: JSON.stringify({ actif: bascule.checked }),
-        });
-        toast(bascule.checked ? "Question activée." : "Question désactivée.", "succes");
-      } catch (erreur) {
-        toast(erreur.message, "erreur");
-        bascule.checked = !bascule.checked;
-      }
-    });
-    celluleActif.appendChild(bascule);
-    tr.appendChild(celluleActif);
-
-    return tr;
-  }));
+  initFiltresAdmin();
+  afficherStatsAdmin();
+  afficherAdmin();
 }
 
 function initAdmin(utilisateur) {

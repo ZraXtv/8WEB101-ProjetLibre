@@ -1003,6 +1003,42 @@ thead th {
 }
 
 tbody tr:last-child td { border-bottom: none; }
+
+/* Administration : barre de filtres et tableau des questions. */
+.barre-admin {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  margin: 0.8rem 0 0.4rem;
+}
+.barre-admin input, .barre-admin select, .table-admin select {
+  padding: 8px 10px;
+  border: 1px solid var(--filet);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--texte);
+  font: inherit;
+  font-size: 14px;
+}
+.table-admin select { padding: 5px 8px; font-size: 13px; }
+.barre-admin input:focus, .barre-admin select:focus, .table-admin select:focus {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px rgba(31, 95, 191, 0.15);
+}
+.barre-admin input[type="search"] { flex: 1 1 14rem; min-width: 0; }
+.barre-admin .btn { padding: 9px 14px; }
+.compte-admin { margin: 0.4rem 0 0.8rem; font-size: 13px; color: var(--texte-doux); }
+.table-admin img { width: 64px; height: 40px; object-fit: contain; display: block; }
+.table-admin tr.inactive td { opacity: 0.55; }
+.table-admin tr.inactive td:last-child { opacity: 1; }
+.table-admin .cellule-reponse { font-weight: 600; white-space: normal; min-width: 10rem; }
+.texte-doux { color: var(--texte-doux); }
+.cellule-reussite .etiquette { margin-left: 0.5rem; }
+.alerte-calibrage.trop-facile { background: var(--vert-100); color: var(--vert-500); }
+.alerte-calibrage.trop-dure { background: var(--accent-100); color: var(--accent); }
+.admin-vide { text-align: center; color: var(--texte-doux); padding: 2rem; white-space: normal; }
 tbody tr:hover { background: var(--surface-2); }
 
 .rang {

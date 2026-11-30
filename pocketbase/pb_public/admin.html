@@ -50,20 +50,43 @@
     <div class="conteneur">
       <div class="page-header">
         <h1>Administration</h1>
-        <p>Activer, désactiver et calibrer la difficulté des questions.</p>
+        <p>Activer, désactiver et calibrer la difficulté des questions, d'après leur taux de réussite réel.</p>
       </div>
 
       <div class="grille-stats" id="admin-stats"></div>
 
       <h2>Questions</h2>
+      <div class="barre-admin" role="search" aria-label="Filtrer les questions">
+        <input type="search" id="admin-recherche" placeholder="Rechercher une réponse…"
+               aria-label="Rechercher une réponse" autocomplete="off">
+        <select id="admin-filtre-mode" aria-label="Épreuve">
+          <option value="">Toutes les épreuves</option>
+        </select>
+        <select id="admin-filtre-etat" aria-label="État">
+          <option value="">Actives et inactives</option>
+          <option value="actives">Actives</option>
+          <option value="inactives">Inactives</option>
+        </select>
+        <select id="admin-filtre-difficulte" aria-label="Difficulté">
+          <option value="">Toutes difficultés</option>
+          <option value="1">Facile</option>
+          <option value="2">Moyen</option>
+          <option value="3">Difficile</option>
+        </select>
+        <button type="button" class="btn btn-secondary" id="admin-reinitialiser">Réinitialiser</button>
+      </div>
+      <p class="compte-admin" id="admin-compte" aria-live="polite"></p>
+
       <div class="table-wrapper">
-        <table>
+        <table class="table-admin">
           <thead>
             <tr>
               <th>Image</th>
               <th>Épreuve</th>
               <th>Réponse</th>
               <th>Difficulté</th>
+              <th>Posée</th>
+              <th>Réussite</th>
               <th>Licence</th>
               <th>Active</th>
             </tr>
