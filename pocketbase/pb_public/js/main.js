@@ -1512,6 +1512,16 @@ function creerFlammes(entete) {
     flamme.style.setProperty("--r", `${-hasard(0, 1)}s`);
     foyer.appendChild(flamme);
   }
+  // Braises : de petites étincelles qui montent en dérivant et s'éteignent.
+  for (let i = 0; i < 24; i++) {
+    const braise = el("span", "braise");
+    const hasard = (min, max) => min + Math.random() * (max - min);
+    braise.style.setProperty("--x", `${hasard(0, 100)}%`);
+    braise.style.setProperty("--dx", `${hasard(-30, 30)}px`);
+    braise.style.setProperty("--d", `${hasard(1.2, 2.6)}s`);
+    braise.style.setProperty("--r", `${-hasard(0, 2.6)}s`);
+    foyer.appendChild(braise);
+  }
   // En premier : les flammes passent derrière le contenu de la barre.
   entete.insertBefore(foyer, entete.firstChild);
   return foyer;
