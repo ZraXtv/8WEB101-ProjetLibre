@@ -131,7 +131,14 @@ routerAdd("POST", "/api/quiz/parties", (e) => {
       .filter((r) => propres.indexOf(r) === -1);
     return propres.concat(autres).slice(0, q.NB_PROPOSITIONS - 1);
   };
-  const jouables = disponibles.filter((r) => leurresDe(r).length === q.NB_PROPOSITIONS - 1);
+  // Calculer les mauvaises réponses de chacun des ~1000 modèles juste pour
+  // savoir s'il est jouable prenait près de 8 s. Hors pièces (familles et
+  // confusions à respecter), les mauvaises réponses peuvent venir de
+  // n'importe quelle autre réponse de l'épreuve : il suffit qu'il y en ait
+  // assez. Même idée que le commit de Senku sur la branche entrainement.
+  const jouables = mode === "piece"
+    ? disponibles.filter((r) => leurresDe(r).length === q.NB_PROPOSITIONS - 1)
+    : (toutesReponses.length >= q.NB_PROPOSITIONS ? disponibles : []);
   if (!jouables.length) {
     return q.erreur(e, 409, "Pas encore assez de questions dans ce mode. Revenez bientôt !");
   }
