@@ -188,9 +188,22 @@ function afficherErreur(id, message) {
   zone.hidden = !message;
 }
 
-function creerEtatVide({ icone, titre, message, lien, libelleLien }) {
+/* Chien de httpstatusdogs.com pour un code d'erreur HTTP (404, 409, 429,
+   500…), ou null si le code est absent (pas de réseau) ou inconnu. */
+function creerChienHttp(statut) {
+  if (!Number.isInteger(statut) || statut < 400 || statut > 599) return null;
+  const image = el("img", "chien-http");
+  image.src = `https://httpstatusdogs.com/img/${statut}.jpg`;
+  image.alt = `Erreur ${statut}`;
+  // Code sans chien sur le site : on retombe sur l'icône.
+  image.addEventListener("error", () => image.remove());
+  return image;
+}
+
+function creerEtatVide({ icone, titre, message, lien, libelleLien, statut }) {
   const bloc = el("div", "etat-vide");
-  bloc.appendChild(el("div", "etat-vide-icone", icone));
+  const chien = creerChienHttp(statut);
+  bloc.appendChild(chien || el("div", "etat-vide-icone", icone));
   bloc.appendChild(el("h2", null, titre));
   bloc.appendChild(el("p", null, message));
   if (lien) {
@@ -691,6 +704,7 @@ async function initJeu(promesseUtilisateur) {
       icone: "🚧",
       titre: "Partie impossible",
       message: erreur.message,
+      statut: erreur.status,
       lien: "index.html",
       libelleLien: "Retour aux épreuves",
     }));
