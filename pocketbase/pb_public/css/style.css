@@ -249,6 +249,41 @@ main {
   to { transform: rotate(80deg); }
 }
 
+/* Puis la barre de navigation prend feu : une rangée de flammes monte du
+   bas de l'en-tête, derrière les liens. */
+.nav-contenu { position: relative; z-index: 1; }
+
+.flammes {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.site-header.en-feu .flammes { opacity: 1; }
+
+.flamme {
+  position: absolute;
+  bottom: -14px;
+  left: var(--x);
+  width: var(--l);
+  height: var(--h);
+  margin-left: calc(var(--l) / -2);
+  border-radius: 50% 50% 38% 38% / 65% 65% 35% 35%;
+  background: radial-gradient(ellipse at 50% 85%,
+    #fff6c2 0%, #ffd23f 22%, #ff8a1f 48%, #e8361a 72%, rgba(200, 20, 10, 0) 100%);
+  filter: blur(2px);
+  transform-origin: 50% 100%;
+  animation: flamboie var(--d) ease-in-out var(--r) infinite alternate;
+}
+
+@keyframes flamboie {
+  0% { transform: scale(1, 0.82) skewX(-4deg); opacity: 0.85; }
+  50% { transform: scale(0.88, 1.12) translateY(-6px) skewX(3deg); opacity: 1; }
+  100% { transform: scale(1.05, 0.95) translateY(-2px) skewX(-2deg); opacity: 0.9; }
+}
+
 .logo-text {
   font-weight: 820;
   font-stretch: 125%;

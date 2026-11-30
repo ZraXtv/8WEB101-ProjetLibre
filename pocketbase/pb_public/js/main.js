@@ -1494,22 +1494,51 @@ const EASTER_EGG = {
   allumageMs: 5000,  // durée de survol avant l'embrasement
 };
 
+/** Rangée de flammes au bas de l'en-tête, créée au premier embrasement.
+    Chaque flamme a sa taille et son rythme, pour un feu moins régulier. */
+function creerFlammes(entete) {
+  let foyer = entete.querySelector(".flammes");
+  if (foyer) return foyer;
+  foyer = el("div", "flammes");
+  foyer.setAttribute("aria-hidden", "true");
+  const nombre = 36;
+  for (let i = 0; i < nombre; i++) {
+    const flamme = el("span", "flamme");
+    const hasard = (min, max) => min + Math.random() * (max - min);
+    flamme.style.setProperty("--x", `${((i + hasard(0.2, 0.8)) / nombre) * 100}%`);
+    flamme.style.setProperty("--l", `${hasard(34, 70)}px`);
+    flamme.style.setProperty("--h", `${hasard(48, 96)}px`);
+    flamme.style.setProperty("--d", `${hasard(0.5, 1.1)}s`);
+    flamme.style.setProperty("--r", `${-hasard(0, 1)}s`);
+    foyer.appendChild(flamme);
+  }
+  // En premier : les flammes passent derrière le contenu de la barre.
+  entete.insertBefore(foyer, entete.firstChild);
+  return foyer;
+}
+
 function initLogoEnFeu() {
   const logo = document.querySelector(".site-header .logo");
-  if (!logo) return;
+  const entete = document.querySelector(".site-header");
+  if (!logo || !entete) return;
   let montee = null;
   let allumage = null;
 
   logo.addEventListener("pointerenter", (evenement) => {
     if (evenement.pointerType !== "mouse") return;
     montee = setTimeout(() => logo.classList.add("regime-monte"), EASTER_EGG.attenteMs);
-    allumage = setTimeout(() => logo.classList.add("rupteur"), EASTER_EGG.allumageMs);
+    allumage = setTimeout(() => {
+      logo.classList.add("rupteur");
+      creerFlammes(entete);
+      entete.classList.add("en-feu");
+    }, EASTER_EGG.allumageMs);
   });
 
   logo.addEventListener("pointerleave", () => {
     clearTimeout(montee);
     clearTimeout(allumage);
     logo.classList.remove("regime-monte", "rupteur");
+    entete.classList.remove("en-feu");
   });
 }
 
