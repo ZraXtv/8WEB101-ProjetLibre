@@ -1595,7 +1595,7 @@ const SON_SUPRA = {
   passageVitesse: 0.95, // levée de pied puis passage de la seconde
   fin: 2.3,             // le son s'éteint après la sortie de la voiture
   crissement: 0.7,      // durée du crissement des pneus au démarrage (burn)
-  echoTunnel: 0.6,      // part du son envoyée dans l'écho de tunnel (0 = sec)
+  echoTunnel: 0.45,     // part du son envoyée dans l'écho de tunnel (0 = sec)
   // Coups de feu à l'échappement : au passage de vitesse, puis à la sortie.
   petarades: [0.99, 1.07, 1.19, 1.5, 1.58, 1.72],
 };
@@ -1733,7 +1733,7 @@ function regimeSupra(t) {
     d'un 6 en ligne plutôt qu'un bourdonnement. */
 function genererMoteurSupra(contexte) {
   const taux = contexte.sampleRate;
-  const { passageVitesse, fin } = SON_SUPRA;
+  const { rupteur, passageVitesse, fin } = SON_SUPRA;
   const n = Math.ceil(taux * (fin + 0.05));
   const tampon = contexte.createBuffer(1, n, taux);
   const son = tampon.getChannelData(0);
@@ -1742,6 +1742,10 @@ function genererMoteurSupra(contexte) {
   const longueur = Math.floor(taux * 0.016);
   let phase = 0;
   let allumage = 0;
+  // Rupteur : paquets d'explosions coupées puis allumées, de longueurs au
+  // hasard (le « brap-brap » d'un moteur qui bute en haut).
+  let coupees = 0;
+  let allumees = 0;
 
   for (let i = 0; i < n; i++) {
     const t = i / taux;
@@ -1752,6 +1756,15 @@ function genererMoteurSupra(contexte) {
     if (phase < 1) continue;
     phase -= 1;
     const cylindre = allumage++ % 6;
+    if (t >= rupteur && t < passageVitesse) {
+      if (coupees > 0) { coupees--; continue; }
+      if (allumees > 0) allumees--;
+      else {
+        coupees = 3 + Math.floor(Math.random() * 4) - 1;
+        allumees = 2 + Math.floor(Math.random() * 4);
+        continue;
+      }
+    }
     // Pied levé au passage de vitesse : explosions bien plus faibles.
     const leve = t >= passageVitesse && t < passageVitesse + 0.12;
     const force = cylindres[cylindre] * (leve ? 0.3 : 1) * (1 + 0.15 * gauss());
@@ -1799,21 +1812,7 @@ function jouerMoteurSupra(contexte, t0) {
   volume.gain.exponentialRampToValueAtTime(0.17, t0 + passageVitesse + 0.2);
   volume.gain.setValueAtTime(0.17, t0 + traversee);
   volume.gain.exponentialRampToValueAtTime(0.0001, t0 + fin);
-  // Rupteur : le son est haché (coupures d'allumage, 15 par seconde) tant
-  // que le régime bute en haut, juste avant le passage de vitesse.
-  const coupure = contexte.createGain();
-  coupure.gain.value = 1;
-  const hacheur = contexte.createOscillator();
-  hacheur.type = "square";
-  hacheur.frequency.value = 15;
-  const profondeur = contexte.createGain();
-  profondeur.gain.setValueAtTime(0, t0);
-  profondeur.gain.setValueAtTime(0.45, t0 + rupteur);
-  profondeur.gain.setValueAtTime(0, t0 + passageVitesse);
-  hacheur.connect(profondeur).connect(coupure.gain);
-  hacheur.start(t0);
-  hacheur.stop(t0 + fin);
-  volume.connect(coupure).connect(panoramique);
+  volume.connect(panoramique);
 
   // Le filtre s'ouvre avec les tours : plus aigu et plus agressif en haut.
   const filtre = contexte.createBiquadFilter();
@@ -1856,22 +1855,39 @@ function jouerMoteurSupra(contexte, t0) {
   moteur.connect(continu).connect(corps).connect(mordant).connect(niveau).connect(saturation);
   moteur.start(t0);
 
-  // Sifflement du turbo : monte avec la pression, coupé au passage de vitesse.
-  const turbo = contexte.createOscillator();
-  turbo.type = "sine";
-  turbo.frequency.setValueAtTime(1800, t0);
-  turbo.frequency.exponentialRampToValueAtTime(5200, t0 + passageVitesse);
-  turbo.frequency.setValueAtTime(2600, t0 + passageVitesse + 0.1);
-  turbo.frequency.exponentialRampToValueAtTime(5000, t0 + traversee);
-  const gainTurbo = contexte.createGain();
-  gainTurbo.gain.setValueAtTime(0.0001, t0);
-  gainTurbo.gain.exponentialRampToValueAtTime(0.018, t0 + passageVitesse);
-  gainTurbo.gain.exponentialRampToValueAtTime(0.0001, t0 + passageVitesse + 0.05);
-  gainTurbo.gain.exponentialRampToValueAtTime(0.014, t0 + traversee);
-  gainTurbo.gain.exponentialRampToValueAtTime(0.0001, t0 + fin);
-  turbo.connect(gainTurbo).connect(panoramique);
-  turbo.start(t0);
-  turbo.stop(t0 + fin + 0.05);
+  // Turbo : un souffle filtré étroit qui monte avec la pression (plus
+  // naturel qu'un son pur), avec une trace de sifflement ; coupé au passage
+  // de vitesse.
+  const hauteurTurbo = (parametre) => {
+    parametre.setValueAtTime(1800, t0);
+    parametre.exponentialRampToValueAtTime(5200, t0 + passageVitesse);
+    parametre.setValueAtTime(2600, t0 + passageVitesse + 0.1);
+    parametre.exponentialRampToValueAtTime(5000, t0 + traversee);
+  };
+  const enveloppeTurbo = (parametre, maximum) => {
+    parametre.setValueAtTime(0.0001, t0);
+    parametre.exponentialRampToValueAtTime(maximum, t0 + passageVitesse);
+    parametre.exponentialRampToValueAtTime(0.0001, t0 + passageVitesse + 0.05);
+    parametre.exponentialRampToValueAtTime(maximum * 0.8, t0 + traversee);
+    parametre.exponentialRampToValueAtTime(0.0001, t0 + fin);
+  };
+  const souffleTurbo = bruitBlanc(contexte, fin + 0.05);
+  const bandeTurbo = contexte.createBiquadFilter();
+  bandeTurbo.type = "bandpass";
+  bandeTurbo.Q.value = 14;
+  hauteurTurbo(bandeTurbo.frequency);
+  const gainSouffleTurbo = contexte.createGain();
+  enveloppeTurbo(gainSouffleTurbo.gain, 0.09);
+  souffleTurbo.connect(bandeTurbo).connect(gainSouffleTurbo).connect(panoramique);
+  souffleTurbo.start(t0);
+  const sifflement = contexte.createOscillator();
+  sifflement.type = "sine";
+  hauteurTurbo(sifflement.frequency);
+  const gainSifflement = contexte.createGain();
+  enveloppeTurbo(gainSifflement.gain, 0.005);
+  sifflement.connect(gainSifflement).connect(panoramique);
+  sifflement.start(t0);
+  sifflement.stop(t0 + fin + 0.05);
 
   return panoramique;
 }
