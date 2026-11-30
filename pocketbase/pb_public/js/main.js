@@ -1552,6 +1552,12 @@ function creerFlammes(entete) {
 /** Coupé sportif (dessin générique) tourné vers la droite, en SVG. */
 function creerVoiture() {
   const voiture = noeudSvg("svg", { viewBox: "0 0 120 44", width: 96, height: 35 }, "voiture-feu");
+  // Retour de flamme à l'échappement, sous le pare-chocs arrière (il dépasse
+  // à gauche du dessin : le SVG laisse déborder).
+  const echappement = noeudSvg("g", {}, "voiture-echappement");
+  echappement.appendChild(noeudSvg("path", { d: "M7 31 Q-6 26 -16 31 Q-6 36 7 31 Z" }, "echappement-flamme"));
+  echappement.appendChild(noeudSvg("path", { d: "M7 31 Q0 29 -6 31 Q0 33 7 31 Z" }, "echappement-coeur"));
+  voiture.appendChild(echappement);
   // Carrosserie basse en coin, puis la vitre.
   voiture.appendChild(noeudSvg("path", {
     d: "M6 30 Q8 22 22 20 L42 12 Q50 8 64 8 L78 9 Q88 10 96 18 L110 21 Q116 22 116 28 "

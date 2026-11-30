@@ -370,6 +370,22 @@ main {
   to { transform: translateX(100vw); opacity: 0; }
 }
 
+.voiture-feu { overflow: visible; }
+
+/* Retour de flamme : crache à l'échappement par saccades. */
+.echappement-flamme { fill: #ff7a1a; }
+.echappement-coeur { fill: #fff3a8; }
+.voiture-echappement {
+  transform-box: fill-box;
+  transform-origin: 100% 50%;
+  animation: retour-flamme 0.12s steps(2, jump-none) infinite alternate;
+}
+
+@keyframes retour-flamme {
+  from { transform: scaleX(0.45); opacity: 0.7; }
+  to { transform: scaleX(1.15); opacity: 1; }
+}
+
 .voiture-caisse { fill: var(--accent); }
 .voiture-vitre { fill: #1d2733; opacity: 0.85; }
 .voiture-pneu { fill: #111; }
