@@ -572,10 +572,18 @@ routerAdd("GET", "/api/quiz/admin/questions/{id}/image", (e) => {
 routerAdd("GET", "/api/quiz/admin/utilisateurs", (e) => {
   const q = require(`${__hooks}/quiz/commun.js`);
   if (!q.estAdmin(e)) return q.erreur(e, 403, "Accès réservé aux administrateurs.");
+  // Une seule requête : jointure sur les parties terminées, groupée par
+  // joueur. Jamais NULL (COALESCE) : PocketBase ne sait pas le ranger dans
+  // un champ texte ou nombre.
   return e.json(200, q.lignes(
     "SELECT u.id AS id, u.name AS nom, u.email AS courriel, COALESCE(NULLIF(u.role, ''), 'membre') AS role, " +
-    "u.created AS date_creation, (SELECT COUNT(*) FROM parties p WHERE p.utilisateur = u.id " +
-    "AND p.terminee = TRUE) AS parties FROM users u ORDER BY u.created DESC",
-    {}, { id: "", nom: "", courriel: "", role: "", date_creation: "", parties: 0 },
+    "COALESCE(u.region, '') AS region, u.created AS date_creation, COUNT(p.id) AS parties, " +
+    "COALESCE(MAX(p.score), 0) AS meilleur_score, COALESCE(MAX(p.date_fin), '') AS derniere_partie " +
+    "FROM users u LEFT JOIN parties p ON p.utilisateur = u.id AND p.terminee = TRUE " +
+    "GROUP BY u.id ORDER BY u.created DESC",
+    {}, {
+      id: "", nom: "", courriel: "", role: "", region: "", date_creation: "",
+      parties: 0, meilleur_score: 0, derniere_partie: "",
+    },
   ));
 });
