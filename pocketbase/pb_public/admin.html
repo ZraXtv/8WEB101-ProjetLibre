@@ -53,6 +53,14 @@
         <p>Activer, désactiver et calibrer la difficulté des questions, d'après leur taux de réussite réel.</p>
       </div>
 
+      <div class="onglets-admin choix-difficulte" role="tablist" aria-label="Sections de l'administration">
+        <button type="button" class="puce" role="tab" id="onglet-questions" aria-controls="section-questions"
+                aria-selected="true">Questions</button>
+        <button type="button" class="puce" role="tab" id="onglet-joueurs" aria-controls="section-joueurs"
+                aria-selected="false">Joueurs</button>
+      </div>
+
+      <section id="section-questions" role="tabpanel" aria-labelledby="onglet-questions">
       <div class="grille-stats" id="admin-stats"></div>
 
       <h2>Questions</h2>
@@ -110,6 +118,35 @@
         </table>
       </div>
       <nav class="pagination-admin" id="admin-pagination" aria-label="Pages des questions"></nav>
+      </section>
+
+      <section id="section-joueurs" role="tabpanel" aria-labelledby="onglet-joueurs" hidden>
+        <div class="grille-stats" id="admin-stats-joueurs"></div>
+        <h2>Joueurs</h2>
+        <div class="barre-admin" role="search" aria-label="Filtrer les joueurs">
+          <input type="search" id="admin-recherche-joueur" placeholder="Rechercher un pseudonyme ou un courriel…"
+                 aria-label="Rechercher un joueur" autocomplete="off">
+        </div>
+        <p class="compte-admin" id="admin-compte-joueurs" aria-live="polite"></p>
+        <div class="table-wrapper">
+          <table class="table-admin table-joueurs">
+            <thead>
+              <tr>
+                <th data-tri="nom">Joueur</th>
+                <th data-tri="courriel">Courriel</th>
+                <th data-tri="role">Rôle</th>
+                <th data-tri="date_creation">Inscription</th>
+                <th data-tri="parties">Parties</th>
+                <th data-tri="meilleur_score">Meilleur score</th>
+                <th data-tri="derniere_partie">Dernière partie</th>
+              </tr>
+            </thead>
+            <tbody id="corps-joueurs"></tbody>
+          </table>
+        </div>
+        <p class="note-admin">Le rôle (membre ou administrateur) ne se change que depuis le tableau de bord
+          de PocketBase : un joueur ne peut pas se promouvoir lui-même.</p>
+      </section>
     </div>
   </main>
 

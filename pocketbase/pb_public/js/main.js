@@ -1476,7 +1476,7 @@ function trierQuestionsAdmin(liste) {
 /* En-têtes cliquables : un bouton dans chaque <th> triable, et aria-sort
    pour les lecteurs d'écran. Un second clic inverse le sens. */
 function initTriAdmin() {
-  document.querySelectorAll(".table-admin th[data-tri]").forEach((th) => {
+  document.querySelectorAll("#section-questions th[data-tri]").forEach((th) => {
     const cle = th.dataset.tri;
     const bouton = el("button", "bouton-tri", th.textContent);
     bouton.type = "button";
@@ -1494,7 +1494,7 @@ function initTriAdmin() {
 }
 
 function marquerTriAdmin() {
-  document.querySelectorAll(".table-admin th[data-tri]").forEach((th) => {
+  document.querySelectorAll("#section-questions th[data-tri]").forEach((th) => {
     const actif = th.dataset.tri === admin.tri.cle;
     th.setAttribute("aria-sort", actif ? (admin.tri.sens > 0 ? "ascending" : "descending") : "none");
     const fleche = th.querySelector(".fleche-tri");
@@ -1800,6 +1800,112 @@ function initFiltresAdmin() {
   });
 }
 
+/* Onglet « Joueurs » : liste en lecture seule, recherche et tri. */
+const joueursAdmin = { liste: [], texte: "", tri: { cle: "date_creation", sens: -1 }, regions: [] };
+
+function afficherJoueursAdmin() {
+  const recherche = sansAccents(joueursAdmin.texte.trim());
+  const { cle, sens } = joueursAdmin.tri;
+  const liste = joueursAdmin.liste
+    .filter((j) => !recherche || sansAccents(`${j.nom} ${j.courriel}`).includes(recherche))
+    .sort((a, b) => {
+      const va = typeof a[cle] === "string" ? sansAccents(a[cle]) : a[cle];
+      const vb = typeof b[cle] === "string" ? sansAccents(b[cle]) : b[cle];
+      // Pas encore joué : toujours en fin de liste, quel que soit le sens.
+      if (cle === "derniere_partie" && !va !== !vb) return va ? -1 : 1;
+      return va < vb ? -sens : va > vb ? sens : 0;
+    });
+
+  document.getElementById("admin-compte-joueurs").textContent =
+    `${liste.length} joueur${liste.length > 1 ? "s" : ""} sur ${joueursAdmin.liste.length}`;
+  document.querySelectorAll("#section-joueurs th[data-tri]").forEach((th) => {
+    const actif = th.dataset.tri === cle;
+    th.setAttribute("aria-sort", actif ? (sens > 0 ? "ascending" : "descending") : "none");
+    const fleche = th.querySelector(".fleche-tri");
+    if (fleche) fleche.textContent = actif ? (sens > 0 ? " ▲" : " ▼") : "";
+  });
+
+  const corps = document.getElementById("corps-joueurs");
+  if (!liste.length) {
+    const tr = el("tr");
+    const td = el("td", "admin-vide", "Aucun joueur ne correspond à cette recherche.");
+    td.colSpan = 7;
+    tr.appendChild(td);
+    corps.replaceChildren(tr);
+    return;
+  }
+  corps.replaceChildren(...liste.map((j) => {
+    const tr = el("tr");
+    const celluleNom = el("td", "cellule-joueur cellule-reponse");
+    const drapeau = creerDrapeau(j.region, joueursAdmin.regions);
+    if (drapeau) celluleNom.appendChild(drapeau);
+    celluleNom.appendChild(document.createTextNode(j.nom));
+    tr.appendChild(celluleNom);
+    tr.appendChild(el("td", "texte-doux", j.courriel));
+    tr.appendChild(el("td", null, j.role === "admin" ? "Administrateur" : "Membre"));
+    tr.appendChild(el("td", null, dateCourte(j.date_creation)));
+    tr.appendChild(el("td", null, String(j.parties)));
+    tr.appendChild(el("td", null, j.parties ? `${j.meilleur_score} pts` : "—"));
+    tr.appendChild(el("td", null, j.derniere_partie ? dateCourte(j.derniere_partie) : "—"));
+    return tr;
+  }));
+}
+
+async function chargerJoueursAdmin() {
+  try {
+    [joueursAdmin.liste, joueursAdmin.regions] = await Promise.all([api("/admin/utilisateurs"), chargerRegions()]);
+  } catch (erreur) {
+    toast(erreur.message, "erreur");
+    return;
+  }
+  const actifs = joueursAdmin.liste.filter((j) => j.parties > 0).length;
+  document.getElementById("admin-stats-joueurs").replaceChildren(
+    carteStat(String(joueursAdmin.liste.length), "comptes"),
+    carteStat(String(actifs), "ont terminé une partie"),
+    carteStat(String(joueursAdmin.liste.filter((j) => j.role === "admin").length), "administrateurs"),
+  );
+
+  document.querySelectorAll("#section-joueurs th[data-tri]").forEach((th) => {
+    const cle = th.dataset.tri;
+    const bouton = el("button", "bouton-tri", th.textContent);
+    bouton.type = "button";
+    bouton.appendChild(el("span", "fleche-tri"));
+    bouton.addEventListener("click", () => {
+      if (joueursAdmin.tri.cle === cle) joueursAdmin.tri.sens = -joueursAdmin.tri.sens;
+      else joueursAdmin.tri = { cle, sens: ["nom", "courriel", "role"].includes(cle) ? 1 : -1 };
+      afficherJoueursAdmin();
+    });
+    th.replaceChildren(bouton);
+  });
+  document.getElementById("admin-recherche-joueur").addEventListener("input", (evenement) => {
+    joueursAdmin.texte = evenement.target.value;
+    afficherJoueursAdmin();
+  });
+  afficherJoueursAdmin();
+}
+
+/* Onglets Questions / Joueurs. L'onglet ouvert est gardé dans l'adresse
+   (#joueurs) ; la liste des joueurs n'est chargée qu'à la première ouverture. */
+function initOngletsAdmin() {
+  const onglets = { questions: document.getElementById("onglet-questions"), joueurs: document.getElementById("onglet-joueurs") };
+  let joueursCharges = false;
+  const ouvrir = (nom) => {
+    for (const [cle, onglet] of Object.entries(onglets)) {
+      const actif = cle === nom;
+      onglet.setAttribute("aria-selected", String(actif));
+      onglet.tabIndex = actif ? 0 : -1;
+      document.getElementById(`section-${cle}`).hidden = !actif;
+    }
+    history.replaceState(null, "", nom === "joueurs" ? "#joueurs" : location.pathname + location.search);
+    if (nom === "joueurs" && !joueursCharges) {
+      joueursCharges = true;
+      chargerJoueursAdmin();
+    }
+  };
+  for (const [cle, onglet] of Object.entries(onglets)) onglet.addEventListener("click", () => ouvrir(cle));
+  ouvrir(location.hash === "#joueurs" ? "joueurs" : "questions");
+}
+
 async function chargerAdmin() {
   const corps = document.getElementById("corps-questions");
   if (!corps) return;
@@ -1813,6 +1919,7 @@ async function chargerAdmin() {
   initFiltresAdmin();
   initTriAdmin();
   initActionsAdmin();
+  initOngletsAdmin();
   afficherStatsAdmin();
   afficherAdmin();
 }

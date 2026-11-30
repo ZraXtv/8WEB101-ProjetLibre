@@ -499,7 +499,7 @@ main {
 
 .puce:hover { color: var(--texte); }
 
-.puce[aria-pressed="true"] {
+.puce[aria-pressed="true"], .puce[aria-selected="true"] {
   background: var(--encre);
   color: var(--sur-encre);
 }
@@ -1056,6 +1056,8 @@ tbody tr:last-child td { border-bottom: none; }
 }
 .table-admin .colonne-choix { width: 1%; padding-right: 0; }
 .table-admin tr.choisie td { background: var(--surface-3); }
+.onglets-admin { margin: 0 0 1.6rem; }
+.note-admin { margin: 0.8rem 0 2rem; font-size: 12px; color: var(--texte-doux); }
 .pagination-admin {
   display: flex;
   align-items: center;
@@ -1076,7 +1078,7 @@ tbody tr:last-child td { border-bottom: none; }
 .bouton-tri:hover, th[aria-sort="ascending"] .bouton-tri, th[aria-sort="descending"] .bouton-tri { color: var(--texte); }
 .fleche-tri { font-size: 10px; }
 .compte-admin { margin: 0.4rem 0 0.8rem; font-size: 13px; color: var(--texte-doux); }
-.table-admin img { width: 64px; height: 40px; object-fit: contain; display: block; }
+.table-admin img:not(.drapeau) { width: 64px; height: 40px; object-fit: contain; display: block; }
 .table-admin tr.inactive td { opacity: 0.55; }
 .table-admin tr.inactive td:last-child { opacity: 1; }
 .table-admin .cellule-reponse { font-weight: 600; white-space: normal; min-width: 10rem; }
