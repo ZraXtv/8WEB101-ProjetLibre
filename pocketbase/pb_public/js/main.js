@@ -1434,7 +1434,11 @@ const admin = {
   filtres: { texte: "", mode: "", etat: "", difficulte: "" },
   // Tri : colonne et sens (1 croissant, -1 décroissant).
   tri: { cle: "mode", sens: 1 },
+  page: 1,
 };
+
+// Lignes par page : plus de mille questions d'un bloc alourdissaient la page.
+const ADMIN_PAR_PAGE = 50;
 
 const ORDRE_MODES = Object.keys(MODES);
 
@@ -1478,6 +1482,7 @@ function initTriAdmin() {
       // mieux réussies d'abord), croissant pour le texte.
       if (admin.tri.cle === cle) admin.tri.sens = -admin.tri.sens;
       else admin.tri = { cle, sens: ["posees", "reussite", "actif"].includes(cle) ? -1 : 1 };
+      admin.page = 1;
       afficherAdmin();
     });
     th.replaceChildren(bouton);
@@ -1628,8 +1633,17 @@ function afficherAdmin() {
   const corps = document.getElementById("corps-questions");
   const liste = trierQuestionsAdmin(questionsFiltrees());
   marquerTriAdmin();
-  document.getElementById("admin-compte").textContent =
-    `${liste.length} question${liste.length > 1 ? "s" : ""} sur ${admin.questions.length}`;
+  const pages = Math.max(1, Math.ceil(liste.length / ADMIN_PAR_PAGE));
+  admin.page = Math.min(admin.page, pages);
+  const debut = (admin.page - 1) * ADMIN_PAR_PAGE;
+  const page = liste.slice(debut, debut + ADMIN_PAR_PAGE);
+
+  const total = `${liste.length} question${liste.length > 1 ? "s" : ""}`;
+  document.getElementById("admin-compte").textContent = liste.length > ADMIN_PAR_PAGE
+    ? `${debut + 1} à ${debut + page.length} sur ${total} (${admin.questions.length} en tout)`
+    : `${total} sur ${admin.questions.length}`;
+  afficherPaginationAdmin(pages);
+
   if (!liste.length) {
     const tr = el("tr");
     const td = el("td", "admin-vide", "Aucune question ne correspond à ces filtres.");
@@ -1638,7 +1652,32 @@ function afficherAdmin() {
     corps.replaceChildren(tr);
     return;
   }
-  corps.replaceChildren(...liste.map(ligneQuestionAdmin));
+  corps.replaceChildren(...page.map(ligneQuestionAdmin));
+}
+
+function afficherPaginationAdmin(pages) {
+  const nav = document.getElementById("admin-pagination");
+  if (pages <= 1) {
+    nav.replaceChildren();
+    return;
+  }
+  const aller = (numero) => {
+    admin.page = numero;
+    afficherAdmin();
+    document.querySelector(".table-admin").scrollIntoView({ block: "start", behavior: "smooth" });
+  };
+  const bouton = (libelle, numero, desactive) => {
+    const b = el("button", "btn btn-secondary", libelle);
+    b.type = "button";
+    b.disabled = desactive;
+    b.addEventListener("click", () => aller(numero));
+    return b;
+  };
+  nav.replaceChildren(
+    bouton("← Précédente", admin.page - 1, admin.page === 1),
+    el("span", "pagination-etat", `Page ${admin.page} / ${pages}`),
+    bouton("Suivante →", admin.page + 1, admin.page === pages),
+  );
 }
 
 function initFiltresAdmin() {
@@ -1654,6 +1693,7 @@ function initFiltresAdmin() {
   for (const [cle, champ] of Object.entries(champs)) {
     champ.addEventListener(cle === "texte" ? "input" : "change", () => {
       admin.filtres[cle] = champ.value;
+      admin.page = 1;
       afficherAdmin();
     });
   }
@@ -1662,6 +1702,7 @@ function initFiltresAdmin() {
       champ.value = "";
       admin.filtres[cle] = "";
     }
+    admin.page = 1;
     afficherAdmin();
   });
 }

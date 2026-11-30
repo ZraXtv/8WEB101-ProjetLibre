@@ -1029,6 +1029,15 @@ tbody tr:last-child td { border-bottom: none; }
 }
 .barre-admin input[type="search"] { flex: 1 1 14rem; min-width: 0; }
 .barre-admin .btn { padding: 9px 14px; }
+.pagination-admin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin: 1rem 0 2rem;
+}
+.pagination-admin .btn:disabled { opacity: 0.4; cursor: default; }
+.pagination-etat { font-size: 13px; color: var(--texte-doux); font-variant-numeric: tabular-nums; }
 .bouton-tri {
   padding: 0;
   border: none;
