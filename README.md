@@ -1,7 +1,8 @@
 # Auto Quiz — projet libre 8WEB101 (Automne 2026)
 
 Jeu de quiz automobile : reconnaître les marques à leur logo, les modèles
-sur photo et les pièces mécaniques, avec classement, statistiques par joueur
+sur photo et les pièces mécaniques, et apprendre le vocabulaire automobile
+(épreuve « Terminologie », sans points), avec classement, statistiques par joueur
 et un explorateur 3D (« Anatomie 3D ») d'une Porsche 911 et de son moteur.
 
 Le serveur est [PocketBase](https://pocketbase.io) : un seul programme qui
@@ -77,7 +78,9 @@ pocketbase/
 │   ├── 1790000003_pieces.js            épreuve des pièces
 │   ├── 1790000004_images_pieces.js     indice et explication des pièces
 │   ├── 1790000005_photos_pieces.js     photos Wikimedia Commons des pièces
-│   └── 1790000006_recadrage_photos.js  photos des pièces recadrées
+│   ├── 1790000006_recadrage_photos.js  photos des pièces recadrées
+│   ├── 1790000012_infos_logos.js       fiche des marques (fondation, pays, sigle)
+│   └── 1790000013_terminologie.js      épreuve Terminologie (34 termes)
 ├── pb_hooks/           logique côté serveur
 │   ├── quiz.pb.js          API du jeu (/api/quiz/…)
 │   ├── securite.pb.js      politique de mots de passe, en-têtes HTTP
@@ -161,6 +164,24 @@ Commons, la placer dans `donnees/images/pieces/`, ajouter l'entrée dans
 et `explication`), puis la charger dans la base (nouvelle migration, ou
 tableau de bord).
 
+### L'épreuve Terminologie
+
+Une définition s'affiche à la place de l'image, et il faut retrouver le
+terme parmi quatre (cylindrée, couple, sous-virage, empattement…). Elle ne
+rapporte **aucun point**, même sur une bonne réponse : c'est pour apprendre
+le vocabulaire. Ses parties n'entrent ni dans le classement ni dans la
+courbe de progression ; le résultat final se lit en bonnes réponses (7 / 10).
+Les 34 termes sont dans `donnees/terminologie.json` (`reponse`,
+`definition`, `difficulte`), chargés par la migration `1790000013`.
+
+### Fiche des marques
+
+Après chaque logo, le jeu affiche la fiche de la marque : année de
+fondation, pays d'origine et, quand le nom est un sigle, ce qu'il veut dire
+(BMW : Bayerische Motoren Werke). Champ `infos` des questions de logos dans
+`donnees/questions.json`, envoyé seulement avec la correction : le sigle
+donnerait la réponse.
+
 ## Comment marche une partie
 
 1. Le navigateur demande une partie (`POST /api/quiz/parties`) en précisant
@@ -193,7 +214,8 @@ de PocketBase : seuls les hooks du jeu et le tableau de bord y accèdent.
 
 - 100 points par bonne réponse, multipliés par la difficulté (1 à 3) et
   par le coefficient de l'épreuve : ×1 pour les logos, ×1,5 pour les
-  modèles, plus durs à reconnaître (`coefficient` dans `pb_hooks/quiz/commun.js`)
+  modèles, plus durs à reconnaître, ×0 pour la terminologie (`coefficient`
+  dans `pb_hooks/quiz/commun.js`)
 - jusqu'à 100 points de bonus selon la rapidité, dégressif sur 20 secondes
 - 20 secondes par question : passé ce délai (plus 1,5 s de tolérance pour le
   réseau), la réponse compte comme fausse. Le chrono affiché n'est
@@ -333,6 +355,10 @@ pour retirer le nom de la marque) est décrite dans
 [backup/README.md](backup/README.md) ; les scripts Python correspondants
 sont dans `backup/backend/` et restent utilisables pour préparer de
 nouvelles images.
+
+Les chiens des pages d'erreur (page 404, partie impossible à lancer)
+viennent de [HTTP Status Dogs](https://httpstatusdogs.com/) : l'image est
+chargée depuis leur site (autorisé dans la CSP, pour les images seulement).
 
 Les logos restent des marques déposées. Leur usage ici est pédagogique et
 non commercial, sans lien ni approbation des constructeurs.
