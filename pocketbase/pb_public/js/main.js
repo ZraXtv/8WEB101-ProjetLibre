@@ -1528,6 +1528,16 @@ function deverrouillerAudio() {
   if (!audioFeu.contexte) audioFeu.contexte = new Contexte();
   if (audioFeu.contexte.state === "suspended") audioFeu.contexte.resume().catch(() => {});
   chargerFichierSupra(audioFeu.contexte);
+  preparerMoteurSupra();
+}
+
+/* Le moteur demande ~0,3 s de calcul : il est préparé à l'avance (après le
+   premier clic, puis après chaque passage, pour qu'aucun ne sonne pareil),
+   jamais au moment où la voiture part. */
+function preparerMoteurSupra() {
+  const contexte = audioFeu.contexte;
+  if (!contexte || audioFeu.moteurPret) return;
+  setTimeout(() => { audioFeu.moteurPret = genererMoteurSupra(contexte); }, 50);
 }
 
 /* Enregistrement facultatif : déposer un fichier dans pb_public/assets/sons/
@@ -1696,13 +1706,80 @@ function courbeSaturation(k) {
   return courbe;
 }
 
+/** Régime (tr/min) à l'instant t de la traversée : 2 800 -> 7 400, rupteur,
+    passage de la seconde (chute à 5 200), remontée à 7 000, puis 6 000 en
+    s'éloignant. Interpolation exponentielle, comme un vrai moteur qui
+    prend ses tours. */
+function regimeSupra(t) {
+  const { rupteur, passageVitesse, fin } = SON_SUPRA;
+  const points = [
+    [0, 2800], [rupteur, 7400], [passageVitesse, 7400],
+    [passageVitesse + 0.1, 5200], [EASTER_EGG.traverseeS, 7000], [fin, 6000],
+  ];
+  for (let i = 1; i < points.length; i++) {
+    const [t1, r1] = points[i - 1];
+    const [t2, r2] = points[i];
+    if (t <= t2) return r1 * Math.pow(r2 / r1, Math.max(0, (t - t1) / (t2 - t1)));
+  }
+  return points[points.length - 1][1];
+}
+
+/** Son du moteur calculé explosion par explosion, pour éviter le côté
+    « synthétiseur » des oscillateurs parfaitement réguliers. Un 6 cylindres
+    en ligne explose 3 fois par tour (régime / 20 par seconde). Chaque
+    explosion = coup de pression + résonance de l'échappement + souffle de
+    combustion. Chaque cylindre a sa propre force, chaque explosion varie
+    de ±15 % et le régime flotte un peu : c'est ce qui donne le hurlement
+    d'un 6 en ligne plutôt qu'un bourdonnement. */
+function genererMoteurSupra(contexte) {
+  const taux = contexte.sampleRate;
+  const { passageVitesse, fin } = SON_SUPRA;
+  const n = Math.ceil(taux * (fin + 0.05));
+  const tampon = contexte.createBuffer(1, n, taux);
+  const son = tampon.getChannelData(0);
+  const cylindres = [1, 0.9, 1.07, 0.94, 1.04, 0.88];
+  const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 0.87;
+  const longueur = Math.floor(taux * 0.016);
+  let phase = 0;
+  let allumage = 0;
+
+  for (let i = 0; i < n; i++) {
+    const t = i / taux;
+    // Le régime n'est jamais parfaitement stable.
+    const flottement = 1 + 0.006 * Math.sin(2 * Math.PI * 4.3 * t) + 0.004 * Math.sin(2 * Math.PI * 11.7 * t + 1);
+    const regime = regimeSupra(t) * flottement;
+    phase += regime / 20 / taux;
+    if (phase < 1) continue;
+    phase -= 1;
+    const cylindre = allumage++ % 6;
+    // Pied levé au passage de vitesse : explosions bien plus faibles.
+    const leve = t >= passageVitesse && t < passageVitesse + 0.12;
+    const force = cylindres[cylindre] * (leve ? 0.3 : 1) * (1 + 0.15 * gauss());
+    const decalage = Math.floor(Math.random() * taux * 0.0004);
+    const resonance = 480 + regime * 0.05 + Math.random() * 80;
+    for (let j = 0; j < longueur; j++) {
+      const k = i + decalage + j;
+      if (k >= n) break;
+      const tt = j / taux;
+      const pression = (tt / 0.0008) * Math.exp(1 - tt / 0.0008);
+      const echappement = Math.sin(2 * Math.PI * resonance * tt) * Math.exp(-tt / 0.0045);
+      const souffle = (Math.random() * 2 - 1) * Math.exp(-tt / 0.0025);
+      son[k] += force * (0.5 * pression + 0.4 * echappement + 0.22 * souffle);
+    }
+  }
+
+  let maximum = 0;
+  for (let i = 0; i < n; i++) maximum = Math.max(maximum, Math.abs(son[i]));
+  if (maximum) for (let i = 0; i < n; i++) son[i] /= maximum;
+  return tampon;
+}
+
 /** Moteur 6 cylindres en ligne turbo qui traverse de gauche à droite.
     Fréquence d'allumage = régime / 20 (3 explosions par tour). Renvoie le
     nœud de sortie (panoramique), pour y brancher les autres bruits. */
 function jouerMoteurSupra(contexte, t0) {
   const { rupteur, passageVitesse, fin } = SON_SUPRA;
   const traversee = EASTER_EGG.traverseeS;
-  const frequence = (tours) => tours / 20;
 
   // Sortie : volume général, puis position gauche-droite qui suit la voiture.
   // Sans panoramique stéréo (vieux navigateurs), le son reste au centre.
@@ -1741,43 +1818,43 @@ function jouerMoteurSupra(contexte, t0) {
   // Le filtre s'ouvre avec les tours : plus aigu et plus agressif en haut.
   const filtre = contexte.createBiquadFilter();
   filtre.type = "lowpass";
-  filtre.Q.value = 3;
-  filtre.frequency.setValueAtTime(900, t0);
-  filtre.frequency.exponentialRampToValueAtTime(3200, t0 + passageVitesse);
-  filtre.frequency.exponentialRampToValueAtTime(1800, t0 + passageVitesse + 0.08);
-  filtre.frequency.exponentialRampToValueAtTime(3000, t0 + traversee);
-  filtre.frequency.exponentialRampToValueAtTime(1200, t0 + fin);
+  filtre.Q.value = 1.2;
+  filtre.frequency.setValueAtTime(1600, t0);
+  filtre.frequency.exponentialRampToValueAtTime(5000, t0 + rupteur);
+  filtre.frequency.exponentialRampToValueAtTime(2400, t0 + passageVitesse + 0.08);
+  filtre.frequency.exponentialRampToValueAtTime(4600, t0 + traversee);
+  filtre.frequency.exponentialRampToValueAtTime(1800, t0 + fin);
   filtre.connect(volume);
 
   const saturation = contexte.createWaveShaper();
-  saturation.curve = courbeSaturation(8);
+  saturation.curve = courbeSaturation(3);
   saturation.connect(filtre);
 
-  // Régime : 2 800 -> 7 400 tr/min, passage de la seconde (chute à 5 200),
-  // remontée à 7 000, puis le son baisse en s'éloignant.
-  const regime = (parametre, facteur) => {
-    parametre.setValueAtTime(frequence(2800) * facteur, t0);
-    parametre.exponentialRampToValueAtTime(frequence(7400) * facteur, t0 + rupteur);
-    parametre.setValueAtTime(frequence(7400) * facteur, t0 + passageVitesse);
-    parametre.exponentialRampToValueAtTime(frequence(5200) * facteur, t0 + passageVitesse + 0.1);
-    parametre.exponentialRampToValueAtTime(frequence(7000) * facteur, t0 + traversee);
-    parametre.exponentialRampToValueAtTime(frequence(6000) * facteur, t0 + fin);
-  };
-  const oscillateurs = [
-    { type: "sawtooth", facteur: 1, niveau: 0.5 },
-    { type: "sawtooth", facteur: 1.012, niveau: 0.35 }, // léger désaccord : son plus épais
-    { type: "square", facteur: 0.5, niveau: 0.25 },     // grondement grave
-  ];
-  for (const { type, facteur, niveau } of oscillateurs) {
-    const oscillateur = contexte.createOscillator();
-    oscillateur.type = type;
-    regime(oscillateur.frequency, facteur);
-    const gain = contexte.createGain();
-    gain.gain.value = niveau;
-    oscillateur.connect(gain).connect(saturation);
-    oscillateur.start(t0);
-    oscillateur.stop(t0 + fin + 0.05);
-  }
+  // Le son du moteur, explosion par explosion (voir genererMoteurSupra), puis
+  // l'échappement : on retire la composante continue, on donne du corps vers
+  // 150 Hz et du mordant vers 850 Hz.
+  const moteur = contexte.createBufferSource();
+  // Moteur préparé à l'avance ; à défaut (premier passage trop tôt), calculé ici.
+  moteur.buffer = audioFeu.moteurPret || genererMoteurSupra(contexte);
+  audioFeu.moteurPret = null;
+  if (contexte === audioFeu.contexte) setTimeout(preparerMoteurSupra, 3000);
+  const continu = contexte.createBiquadFilter();
+  continu.type = "highpass";
+  continu.frequency.value = 35;
+  const corps = contexte.createBiquadFilter();
+  corps.type = "peaking";
+  corps.frequency.value = 150;
+  corps.Q.value = 0.9;
+  corps.gain.value = 6;
+  const mordant = contexte.createBiquadFilter();
+  mordant.type = "peaking";
+  mordant.frequency.value = 850;
+  mordant.Q.value = 1.2;
+  mordant.gain.value = 4;
+  const niveau = contexte.createGain();
+  niveau.gain.value = 1.4;
+  moteur.connect(continu).connect(corps).connect(mordant).connect(niveau).connect(saturation);
+  moteur.start(t0);
 
   // Sifflement du turbo : monte avec la pression, coupé au passage de vitesse.
   const turbo = contexte.createOscillator();
