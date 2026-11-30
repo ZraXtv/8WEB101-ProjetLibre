@@ -463,6 +463,16 @@ routerAdd("GET", "/api/quiz/mes-badges/{id}/logo", (e) => {
 routerAdd("GET", "/api/quiz/admin/questions", (e) => {
   const q = require(`${__hooks}/quiz/commun.js`);
   if (!q.estAdmin(e)) return q.erreur(e, 403, "Accès réservé aux administrateurs.");
+  // Combien de fois chaque question a été posée, et réussie : de quoi voir
+  // celles qui sont mal calibrées (trop faciles, trop dures). Une seule
+  // requête groupée plutôt qu'un comptage par question.
+  const stats = {};
+  for (const ligne of q.lignes(
+    "SELECT question, COUNT(*) AS posees, SUM(CASE WHEN correcte THEN 1 ELSE 0 END) AS bonnes " +
+    "FROM questions_partie WHERE repondue = TRUE GROUP BY question",
+    {}, { question: "", posees: 0, bonnes: 0 },
+  )) stats[ligne.question] = ligne;
+
   return e.json(200, $app.findRecordsByFilter("questions", "", "mode,reponse", 0, 0).map((r) => ({
     id: r.id,
     mode: r.getString("mode"),
@@ -473,6 +483,8 @@ routerAdd("GET", "/api/quiz/admin/questions", (e) => {
     auteur: r.getString("auteur"),
     // Les questions de terminologie n'ont pas d'image : pas de vignette.
     image: !!r.getString("image"),
+    posees: (stats[r.id] || {}).posees || 0,
+    bonnes: (stats[r.id] || {}).bonnes || 0,
   })));
 });
 
