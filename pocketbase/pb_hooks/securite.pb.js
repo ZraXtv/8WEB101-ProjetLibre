@@ -57,7 +57,8 @@ routerUse((e) => {
     h.set("Content-Security-Policy", chemin.startsWith("/anatomie/")
       ? $app.store().get("csp_anatomie")
       : "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; " +
-        "img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; " +
+        // httpstatusdogs.com : les chiens des pages d'erreur (404, 429…).
+        "img-src 'self' data: blob: https://httpstatusdogs.com; connect-src 'self'; object-src 'none'; " +
         "base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
     h.set("X-Frame-Options", "DENY");
     h.set("Permissions-Policy", "geolocation=(), microphone=(), camera=()");
