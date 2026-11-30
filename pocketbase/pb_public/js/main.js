@@ -2103,7 +2103,7 @@ function initSon() {
 const EASTER_EGG = {
   attenteMs: 600,       // un survol bref garde le petit coup d'accélérateur habituel
   allumageMs: 5000,     // durée de survol avant l'embrasement
-  driftS: 1.6,          // burn et drift : la voiture entre en glissant, lentement
+  driftS: 2.8,          // burn et drift : la voiture entre en glissant, lentement
   lancementS: 0.45,     // puis départ canon jusqu'au bord droit
   positionDrift: 0.14,  // fin du drift : bord gauche de la voiture, en fraction de la barre
   voiturePx: 96,        // largeur de la voiture (= attribut width du SVG)
@@ -2120,8 +2120,8 @@ function positionVoiture(t, largeur) {
   if (t < driftS) {
     const u = t / driftS;
     return {
-      x: depart + (finDrift - depart) * (1 - Math.pow(1 - u, 2.2)) + 3 * Math.sin(2 * Math.PI * 7 * t),
-      angle: -2 + 4 * Math.sin(2 * Math.PI * 2.2 * t),
+      x: depart + (finDrift - depart) * (1 - Math.pow(1 - u, 2.2)) + 3 * Math.sin(2 * Math.PI * 4.5 * t),
+      angle: -2 + 4 * Math.sin(2 * Math.PI * 1.3 * t),
       etirement: 1,
       flou: 0,
     };
@@ -2315,7 +2315,7 @@ const SON_SUPRA = {
   echoTunnel: 0.45,     // part du son envoyée dans l'écho de tunnel (0 = sec)
   // « Pop and bang » pendant le burn, puis deux coups au lever de pied.
   petarades: [
-    0.42, 0.58, 0.8, 1.02, 1.2, 1.45,
+    ...[0.15, 0.21, 0.29, 0.37, 0.43, 0.52, 0.6, 0.69, 0.78, 0.9].map((f) => f * EASTER_EGG.driftS),
     EASTER_EGG.driftS + EASTER_EGG.lancementS + 0.12,
     EASTER_EGG.driftS + EASTER_EGG.lancementS + 0.25,
   ],
