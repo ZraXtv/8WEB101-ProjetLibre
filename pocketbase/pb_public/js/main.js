@@ -1524,11 +1524,28 @@ function positionVoiture(t, largeur) {
   };
 }
 
+/** Un nuage de fumée du burn, craché par la roue arrière (à « x » px) :
+    il part vers l'arrière, gonfle, monte ou déborde sous la barre, puis se
+    dissipe. Supprimé à la fin de son animation. */
+function souffletFumee(fumees, x) {
+  const hasard = (min, max) => min + Math.random() * (max - min);
+  const nuage = el("span", "fumee");
+  nuage.style.setProperty("--x", `${x.toFixed(1)}px`);
+  nuage.style.setProperty("--dx", `${hasard(-110, -30).toFixed(0)}px`);
+  nuage.style.setProperty("--dy", `${hasard(-55, 40).toFixed(0)}px`);
+  nuage.style.setProperty("--s", hasard(3, 6).toFixed(2));
+  nuage.style.setProperty("--d", `${hasard(1.1, 1.9).toFixed(2)}s`);
+  nuage.addEventListener("animationend", () => nuage.remove(), { once: true });
+  fumees.appendChild(nuage);
+}
+
 /** Anime la voiture image par image et dessine les traces de feu derrière
     elle pendant le lancement. Renvoie une fonction qui arrête tout. */
 function animerVoiture(entete) {
   const voiture = entete.querySelector(".voiture-feu");
   const sillons = entete.querySelectorAll(".sillon");
+  const fumees = entete.querySelector(".fumees");
+  let dernierNuage = -1;
   if (!voiture) return () => {};
   const { driftS, lancementS, positionDrift } = EASTER_EGG;
   const largeur = entete.clientWidth;
@@ -1544,6 +1561,13 @@ function animerVoiture(entete) {
     const p = positionVoiture(t, largeur);
     voiture.style.transform = `translateX(${p.x.toFixed(1)}px) rotate(${p.angle.toFixed(2)}deg) scaleX(${p.etirement.toFixed(3)})`;
     voiture.style.filter = `drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35))${p.flou ? ` blur(${p.flou.toFixed(2)}px)` : ""}`;
+    // Burn : la roue arrière (24 px du bord gauche) fume pendant tout le
+    // drift et au tout début du départ.
+    if (fumees && t < driftS + 0.12 && t - dernierNuage >= 0.03) {
+      dernierNuage = t;
+      souffletFumee(fumees, p.x + 24);
+      souffletFumee(fumees, p.x + 18);
+    }
     // Traces de feu : de l'endroit du départ jusqu'à l'arrière de la voiture.
     if (t >= driftS) {
       const arriere = Math.min(largeur, Math.max(departFeu, p.x + 4));
@@ -2072,9 +2096,13 @@ function creerFlammes(entete) {
     braise.style.setProperty("--r", `${-hasard(0, 2.6)}s`);
     foyer.appendChild(braise);
   }
-  // En premier : le feu passe derrière le contenu de la barre. La
-  // voiture, elle, passe devant (elle ne cache les liens qu'un instant).
+  // En premier : le feu passe derrière le contenu de la barre. La fumée et
+  // la voiture, elles, passent devant (elles ne cachent les liens qu'un
+  // instant) ; la fumée sous la voiture.
   entete.insertBefore(foyer, entete.firstChild);
+  const fumees = el("div", "fumees");
+  fumees.setAttribute("aria-hidden", "true");
+  entete.appendChild(fumees);
   entete.appendChild(creerVoiture());
   return foyer;
 }

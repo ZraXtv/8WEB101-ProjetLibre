@@ -350,6 +350,44 @@ main {
   to { transform: translate(var(--dx), -78px) scale(0.3); opacity: 0; }
 }
 
+/* Fumée du burn : des nuages qui gonflent et se dissipent. Elle peut
+   déborder sous la barre, mais pas sur les côtés (pas de défilement). */
+:root {
+  --fumee: rgba(110, 114, 120, 0.62);
+  --fumee-coeur: rgba(140, 144, 150, 0.85);
+}
+
+:root[data-theme="sombre"] {
+  --fumee: rgba(212, 215, 221, 0.68);
+  --fumee-coeur: rgba(238, 240, 243, 0.9);
+}
+
+.fumees {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow-x: clip;
+}
+
+.fumee {
+  position: absolute;
+  left: var(--x);
+  bottom: 2px;
+  width: 34px;
+  height: 34px;
+  margin-left: -17px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--fumee-coeur) 0%, var(--fumee) 45%, transparent 70%);
+  filter: blur(3px);
+  animation: fumee var(--d) ease-out forwards;
+}
+
+@keyframes fumee {
+  from { transform: translate(0, 0) scale(0.5); opacity: 0.95; }
+  to { transform: translate(var(--dx), var(--dy)) scale(var(--s)); opacity: 0; }
+}
+
 /* La voiture : entre en drift par la gauche puis part comme un canon vers
    la droite. Sa position est calculée image par image en JavaScript. */
 .piste-voiture {
