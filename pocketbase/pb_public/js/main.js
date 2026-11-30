@@ -1538,6 +1538,118 @@ function contexteAudioPret() {
   return contexte && contexte.state === "running" ? contexte : null;
 }
 
+// Moments clés de la traversée, en secondes depuis le départ de la voiture.
+const SON_SUPRA = {
+  passageVitesse: 0.95, // levée de pied puis passage de la seconde
+  fin: 2.3,             // le son s'éteint après la sortie de la voiture
+};
+
+/** Courbe de saturation (plus « k » est grand, plus le son est rugueux). */
+function courbeSaturation(k) {
+  const n = 1024;
+  const courbe = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1;
+    courbe[i] = ((1 + k) * x) / (1 + k * Math.abs(x));
+  }
+  return courbe;
+}
+
+/** Moteur 6 cylindres en ligne turbo qui traverse de gauche à droite.
+    Fréquence d'allumage = régime / 20 (3 explosions par tour). Renvoie le
+    nœud de sortie (panoramique), pour y brancher les autres bruits. */
+function jouerMoteurSupra(contexte, t0) {
+  const { passageVitesse, fin } = SON_SUPRA;
+  const traversee = EASTER_EGG.traverseeS;
+  const frequence = (tours) => tours / 20;
+
+  // Sortie : volume général, puis position gauche-droite qui suit la voiture.
+  // Sans panoramique stéréo (vieux navigateurs), le son reste au centre.
+  const panoramique = contexte.createStereoPanner ? contexte.createStereoPanner() : contexte.createGain();
+  if (panoramique.pan) {
+    panoramique.pan.setValueAtTime(-0.9, t0);
+    panoramique.pan.linearRampToValueAtTime(0.9, t0 + traversee);
+  }
+  panoramique.connect(contexte.destination);
+
+  const volume = contexte.createGain();
+  volume.gain.setValueAtTime(0.0001, t0);
+  volume.gain.exponentialRampToValueAtTime(0.16, t0 + 0.08);
+  // Levée de pied au passage de la vitesse.
+  volume.gain.setValueAtTime(0.16, t0 + passageVitesse);
+  volume.gain.exponentialRampToValueAtTime(0.06, t0 + passageVitesse + 0.06);
+  volume.gain.exponentialRampToValueAtTime(0.17, t0 + passageVitesse + 0.2);
+  volume.gain.setValueAtTime(0.17, t0 + traversee);
+  volume.gain.exponentialRampToValueAtTime(0.0001, t0 + fin);
+  volume.connect(panoramique);
+
+  // Le filtre s'ouvre avec les tours : plus aigu et plus agressif en haut.
+  const filtre = contexte.createBiquadFilter();
+  filtre.type = "lowpass";
+  filtre.Q.value = 3;
+  filtre.frequency.setValueAtTime(900, t0);
+  filtre.frequency.exponentialRampToValueAtTime(3200, t0 + passageVitesse);
+  filtre.frequency.exponentialRampToValueAtTime(1800, t0 + passageVitesse + 0.08);
+  filtre.frequency.exponentialRampToValueAtTime(3000, t0 + traversee);
+  filtre.frequency.exponentialRampToValueAtTime(1200, t0 + fin);
+  filtre.connect(volume);
+
+  const saturation = contexte.createWaveShaper();
+  saturation.curve = courbeSaturation(8);
+  saturation.connect(filtre);
+
+  // Régime : 2 800 -> 7 400 tr/min, passage de la seconde (chute à 5 200),
+  // remontée à 7 000, puis le son baisse en s'éloignant.
+  const regime = (parametre, facteur) => {
+    parametre.setValueAtTime(frequence(2800) * facteur, t0);
+    parametre.exponentialRampToValueAtTime(frequence(7400) * facteur, t0 + passageVitesse);
+    parametre.exponentialRampToValueAtTime(frequence(5200) * facteur, t0 + passageVitesse + 0.1);
+    parametre.exponentialRampToValueAtTime(frequence(7000) * facteur, t0 + traversee);
+    parametre.exponentialRampToValueAtTime(frequence(6000) * facteur, t0 + fin);
+  };
+  const oscillateurs = [
+    { type: "sawtooth", facteur: 1, niveau: 0.5 },
+    { type: "sawtooth", facteur: 1.012, niveau: 0.35 }, // léger désaccord : son plus épais
+    { type: "square", facteur: 0.5, niveau: 0.25 },     // grondement grave
+  ];
+  for (const { type, facteur, niveau } of oscillateurs) {
+    const oscillateur = contexte.createOscillator();
+    oscillateur.type = type;
+    regime(oscillateur.frequency, facteur);
+    const gain = contexte.createGain();
+    gain.gain.value = niveau;
+    oscillateur.connect(gain).connect(saturation);
+    oscillateur.start(t0);
+    oscillateur.stop(t0 + fin + 0.05);
+  }
+
+  // Sifflement du turbo : monte avec la pression, coupé au passage de vitesse.
+  const turbo = contexte.createOscillator();
+  turbo.type = "sine";
+  turbo.frequency.setValueAtTime(1800, t0);
+  turbo.frequency.exponentialRampToValueAtTime(5200, t0 + passageVitesse);
+  turbo.frequency.setValueAtTime(2600, t0 + passageVitesse + 0.1);
+  turbo.frequency.exponentialRampToValueAtTime(5000, t0 + traversee);
+  const gainTurbo = contexte.createGain();
+  gainTurbo.gain.setValueAtTime(0.0001, t0);
+  gainTurbo.gain.exponentialRampToValueAtTime(0.018, t0 + passageVitesse);
+  gainTurbo.gain.exponentialRampToValueAtTime(0.0001, t0 + passageVitesse + 0.05);
+  gainTurbo.gain.exponentialRampToValueAtTime(0.014, t0 + traversee);
+  gainTurbo.gain.exponentialRampToValueAtTime(0.0001, t0 + fin);
+  turbo.connect(gainTurbo).connect(panoramique);
+  turbo.start(t0);
+  turbo.stop(t0 + fin + 0.05);
+
+  return panoramique;
+}
+
+/** Fait rugir la voiture, si le son est déverrouillé. */
+function jouerSonSupra() {
+  const contexte = contexteAudioPret();
+  if (!contexte) return;
+  jouerMoteurSupra(contexte, contexte.currentTime + 0.02);
+}
+
 /** Rangée de flammes au bas de l'en-tête, créée au premier embrasement.
     Chaque flamme a sa taille et son rythme, pour un feu moins régulier. */
 function creerFlammes(entete) {
@@ -1621,6 +1733,7 @@ function initLogoEnFeu() {
       logo.classList.add("rupteur");
       programmerTraineeDeFeu(entete, creerFlammes(entete));
       entete.classList.add("en-feu");
+      jouerSonSupra();
     }, EASTER_EGG.allumageMs);
   });
 
