@@ -234,6 +234,13 @@ main {
 .logo:hover .logo-aiguille { transform: rotate(-35deg); }
 .logo-aiguille { transform-origin: 16px 18px; transition: transform 300ms cubic-bezier(0.3, 1.6, 0.5, 1); }
 
+/* Easter egg : survol prolongé du logo. L'aiguille monte dans les tours,
+   de plus en plus vite, jusqu'au bout du cadran (en bas à droite). */
+.logo.regime-monte .logo-aiguille {
+  transform: rotate(78deg);
+  transition: transform 4400ms cubic-bezier(0.55, 0, 0.9, 0.6);
+}
+
 .logo-text {
   font-weight: 820;
   font-stretch: 125%;

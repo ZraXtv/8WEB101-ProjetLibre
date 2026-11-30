@@ -1486,6 +1486,30 @@ function initFormulaireInscription() {
    Thème, menu, session
    ========================================================================== */
 
+/* Easter egg : garder la souris plus de 5 secondes sur le compteur du logo.
+   L'aiguille monte dans les tours, puis la barre de navigation prend feu.
+   Souris seulement : un doigt ne « survole » pas. */
+const EASTER_EGG = {
+  attenteMs: 600,    // un survol bref garde le petit coup d'accélérateur habituel
+  allumageMs: 5000,  // durée de survol avant l'embrasement
+};
+
+function initLogoEnFeu() {
+  const logo = document.querySelector(".site-header .logo");
+  if (!logo) return;
+  let montee = null;
+
+  logo.addEventListener("pointerenter", (evenement) => {
+    if (evenement.pointerType !== "mouse") return;
+    montee = setTimeout(() => logo.classList.add("regime-monte"), EASTER_EGG.attenteMs);
+  });
+
+  logo.addEventListener("pointerleave", () => {
+    clearTimeout(montee);
+    logo.classList.remove("regime-monte");
+  });
+}
+
 function initTheme() {
   const bouton = document.getElementById("bascule-theme");
   const racine = document.documentElement;
@@ -1565,6 +1589,7 @@ async function initEtatSession() {
 document.addEventListener("DOMContentLoaded", () => {
   initTheme();
   initMenuMobile();
+  initLogoEnFeu();
 
   // La session part en parallèle du contenu : l'attendre avant de demander la
   // partie ajouterait un aller-retour complet avant le premier affichage.
