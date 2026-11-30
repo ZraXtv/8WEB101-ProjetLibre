@@ -469,6 +469,7 @@ async function repondre(choix, zonePropositions, carte) {
 
   partie.score = resultat.score;
   partie.bonnes = resultat.bonnesReponses;
+  jouerSon(resultat.correcte ? "bonne" : "mauvaise");
   partie.historique.push({
     reponse: resultat.bonneReponse, choix, correcte: resultat.correcte, revision: resultat.revision,
   });
@@ -1528,6 +1529,59 @@ function initFormulaireInscription() {
 /* ==========================================================================
    Thème, menu, session
    ========================================================================== */
+
+/* ==========================================================================
+   Sons
+   ========================================================================== */
+
+/* Sons synthétisés par le navigateur (Web Audio) : pas de fichier à charger
+   ni de licence à suivre. Le contexte audio n'est créé qu'au premier son,
+   donc après un clic du joueur, comme l'exigent les navigateurs. */
+let contexteAudio = null;
+
+function sonCoupe() {
+  try { return localStorage.getItem("son") === "coupe"; } catch { return false; }
+}
+
+function jouerNotes(notes) {
+  if (sonCoupe()) return;
+  const Contexte = window.AudioContext || window.webkitAudioContext;
+  if (!Contexte) return;
+  try {
+    contexteAudio = contexteAudio || new Contexte();
+    const debut = contexteAudio.currentTime;
+    for (const { frequence, depart, duree, forme = "sine", volume = 0.12 } of notes) {
+      const oscillateur = contexteAudio.createOscillator();
+      const gain = contexteAudio.createGain();
+      oscillateur.type = forme;
+      oscillateur.frequency.value = frequence;
+      // Attaque et fin en douceur : sans elles, chaque note claque.
+      gain.gain.setValueAtTime(0, debut + depart);
+      gain.gain.linearRampToValueAtTime(volume, debut + depart + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, debut + depart + duree);
+      oscillateur.connect(gain).connect(contexteAudio.destination);
+      oscillateur.start(debut + depart);
+      oscillateur.stop(debut + depart + duree + 0.02);
+    }
+  } catch { /* pas de son, le jeu continue */ }
+}
+
+const SONS = {
+  // Deux notes qui montent (do, sol).
+  bonne: [
+    { frequence: 523.25, depart: 0, duree: 0.14 },
+    { frequence: 783.99, depart: 0.11, duree: 0.24 },
+  ],
+  // Deux notes graves qui descendent, plus rugueuses.
+  mauvaise: [
+    { frequence: 220, depart: 0, duree: 0.18, forme: "triangle", volume: 0.16 },
+    { frequence: 164.81, depart: 0.15, duree: 0.3, forme: "triangle", volume: 0.16 },
+  ],
+};
+
+function jouerSon(nom) {
+  if (SONS[nom]) jouerNotes(SONS[nom]);
+}
 
 function initTheme() {
   const bouton = document.getElementById("bascule-theme");
