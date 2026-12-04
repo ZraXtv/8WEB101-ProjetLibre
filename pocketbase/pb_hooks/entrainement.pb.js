@@ -19,9 +19,16 @@ routerAdd("POST", "/api/quiz/entrainement", (e) => {
   }
 
   const etat = ent.etatDe($app, j.id);
+  // Séance précédente quittée sans « Arrêter » : son bilan est rappelé au
+  // joueur, avant la remise à zéro des compteurs. « updated » = moment de la
+  // dernière réponse (l'état est enregistré à chaque réponse).
+  const bonnes = etat.getInt("seance_bonnes"), ratees = etat.getInt("seance_ratees");
+  const seancePrecedente = bonnes + ratees > 0 && !etat.getBool("seance_close")
+    ? { bonnes, ratees, fin: etat.getString("updated") } : null;
   etat.set("modes", modes);
   etat.set("seance_bonnes", 0);
   etat.set("seance_ratees", 0);
+  etat.set("seance_close", false);
   // Une question laissée sans réponse est reprise (sinon il suffirait de
   // recharger la page pour éviter une question à revoir), sauf si elle n'est
   // pas de l'épreuve choisie.
@@ -42,6 +49,7 @@ routerAdd("POST", "/api/quiz/entrainement", (e) => {
   return e.json(201, {
     question: ent.questionPublique($app, etat),
     seance: ent.seanceDe($app, etat),
+    seancePrecedente,
   });
 });
 
@@ -148,7 +156,20 @@ routerAdd("GET", "/api/quiz/entrainement/{id}/image", (e) => {
   }
 });
 
-// Bilan de la séance en cours (bouton « Arrêter »).
+// Bouton « Arrêter » : la séance est close (son bilan ne sera pas rappelé
+// au retour) et son bilan est renvoyé.
+routerAdd("POST", "/api/quiz/entrainement/arreter", (e) => {
+  const q = require(`${__hooks}/quiz/commun.js`);
+  const ent = require(`${__hooks}/quiz/entrainement.js`);
+  const j = q.joueur(e);
+  if (!j) return q.erreur(e, 401, "Non connecté.");
+  const etat = ent.etatDe($app, j.id);
+  etat.set("seance_close", true);
+  $app.save(etat);
+  return e.json(200, ent.seanceDe($app, etat));
+});
+
+// Bilan de la séance en cours, sans la clore.
 routerAdd("GET", "/api/quiz/entrainement/bilan", (e) => {
   const q = require(`${__hooks}/quiz/commun.js`);
   const ent = require(`${__hooks}/quiz/entrainement.js`);
