@@ -326,6 +326,10 @@ joueur, d'une séance à l'autre.
   niveau de l'épreuve.
 - Le bouton **Arrêter** affiche le bilan : réponses justes, niveau atteint
   dans chaque épreuve et nombre de questions encore à revoir.
+- **Rien n'est perdu en quittant la page** : chaque réponse est enregistrée
+  aussitôt. La question laissée en suspens revient au retour, et le bilan
+  d'une séance quittée sans « Arrêter » est rappelé au-dessus de la première
+  question.
 
 L'écart se compte en questions d'entraînement du joueur, toutes épreuves et
 toutes séances confondues. Avec plusieurs épreuves en alternance, une
@@ -359,7 +363,8 @@ obtenu est envoyé dans l'en-tête `Authorization`. Le jeu a sa propre API :
 | POST | `/api/quiz/entrainement/question` | Question d'entraînement suivante |
 | POST | `/api/quiz/entrainement/reponse` | Répondre ; renvoie quand la question reviendra et le niveau |
 | GET | `/api/quiz/entrainement/<id>/image` | Image de la question d'entraînement en cours |
-| GET | `/api/quiz/entrainement/bilan` | Bilan de la séance |
+| POST | `/api/quiz/entrainement/arreter` | Clore la séance (bouton Arrêter) et renvoyer son bilan |
+| GET | `/api/quiz/entrainement/bilan` | Bilan de la séance, sans la clore |
 | GET | `/api/quiz/admin/questions` | Lister les questions, avec leurs réponses et réussites (admin) |
 | PATCH | `/api/quiz/admin/questions/<id>` | Activer ou recalibrer une question (admin) |
 | POST | `/api/quiz/admin/questions/lot` | Activer, désactiver ou recalibrer plusieurs questions (admin) |
