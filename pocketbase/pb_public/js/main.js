@@ -804,7 +804,27 @@ async function initJeu(promesseUtilisateur) {
    ========================================================================== */
 
 const NIVEAUX = { 1: "facile", 2: "moyen", 3: "difficile" };
-const entrainement = { modes: "toutes", seance: null, verrou: false };
+const entrainement = { modes: "toutes", seance: null, verrou: false, rappel: null };
+
+/** Encadré « Dernière séance… », pour une séance quittée sans « Arrêter ».
+    Montré au-dessus de la première question, puis oublié. */
+function construireRappelSeance(rappel) {
+  const { bonnes, ratees, aRevoir, fin } = rappel;
+  const total = bonnes + ratees;
+  const bloc = el("div", "rappel-seance");
+  bloc.setAttribute("role", "status");
+  const texte = el("p", null);
+  texte.appendChild(el("strong", null, `Dernière séance${fin ? `, le ${dateCourte(fin)}` : ""} : `));
+  texte.appendChild(document.createTextNode(
+    `${bonnes} bonne${bonnes > 1 ? "s" : ""} réponse${bonnes > 1 ? "s" : ""} sur ${total}`
+    + ` — ${aRevoir ? `${aRevoir} question${aRevoir > 1 ? "s" : ""} à revoir` : "aucune question à revoir"}.`));
+  const fermer = el("button", "rappel-seance-fermer", "×");
+  fermer.type = "button";
+  fermer.setAttribute("aria-label", "Fermer");
+  fermer.addEventListener("click", () => bloc.remove());
+  bloc.append(texte, fermer);
+  return bloc;
+}
 
 /** Ce qui attend la question après cette réponse, en une phrase (ou null). */
 function texteDevenir(resultat) {
@@ -868,6 +888,10 @@ function afficherQuestionEntrainement(question) {
   carte.dataset.credit = JSON.stringify(question.credit || {});
 
   zone.replaceChildren(barre, carte);
+  if (entrainement.rappel) {
+    zone.insertBefore(construireRappelSeance(entrainement.rappel), barre);
+    entrainement.rappel = null;
+  }
   window.scrollTo({ top: 0 });
 }
 
@@ -947,7 +971,8 @@ async function afficherBilanEntrainement() {
   const zone = document.getElementById("zone-jeu");
   let bilan;
   try {
-    bilan = await api("/entrainement/bilan");
+    // Arrêter clôt la séance : son bilan ne sera pas rappelé au retour.
+    bilan = await api("/entrainement/arreter", { method: "POST" });
   } catch (erreur) {
     toast(erreur.message, "erreur");
     return;
@@ -1011,10 +1036,12 @@ async function initEntrainement(promesseUtilisateur) {
   }));
 
   try {
-    const { question, seance } = await api("/entrainement", {
+    const { question, seance, seancePrecedente } = await api("/entrainement", {
       method: "POST", body: JSON.stringify({ modes: entrainement.modes }),
     });
     entrainement.seance = seance;
+    // Séance précédente quittée sans « Arrêter » : on en rappelle le bilan.
+    entrainement.rappel = seancePrecedente ? { ...seancePrecedente, aRevoir: seance.aRevoir } : null;
     afficherQuestionEntrainement(question);
   } catch (erreur) {
     zone.replaceChildren(creerEtatVide({

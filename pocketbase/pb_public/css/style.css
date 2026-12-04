@@ -1131,6 +1131,39 @@ main {
 
 /* Entraînement : épreuve, niveau et « À revoir » à gauche, « Arrêter » à
    droite ; pas de score ni de jauge. */
+/* Rappel du bilan d'une séance quittée sans « Arrêter ». */
+.rappel-seance {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem 0.9rem 0.75rem 1.1rem;
+  border: 1px solid var(--bordure);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  font-size: 14px;
+  color: var(--texte);
+  animation: apparition 200ms ease-out;
+}
+
+.rappel-seance p { margin: 0; }
+.rappel-seance strong { font-weight: 700; }
+
+.rappel-seance-fermer {
+  flex: none;
+  border: 0;
+  background: none;
+  color: var(--texte-doux);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.rappel-seance-fermer:hover { color: var(--texte); }
+
 .barre-entrainement { margin-bottom: 1.2rem; }
 
 .barre-entrainement-infos {
