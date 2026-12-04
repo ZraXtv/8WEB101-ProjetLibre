@@ -58,15 +58,20 @@ function prochainPalier(bonnes) {
 /** Logos trouvés par le joueur, par marque ({ marque: nombre }). Calculé à
     partir des réponses enregistrées : aucun compteur à tenir à jour, et les
     parties jouées avant l'ajout des badges comptent aussi. Seules les bonnes
-    réponses comptent, pas les questions simplement rencontrées. « app » peut
-    être une transaction, pour voir la réponse qu'on vient d'y enregistrer. */
+    réponses comptent, pas les questions simplement rencontrées ; celles du
+    mode entraînement aussi. « app » peut être une transaction, pour voir la
+    réponse qu'on vient d'y enregistrer. */
 function bonnesParMarque(app, utilisateurId, marque) {
   const resultat = arrayOf(new DynamicModel({ marque: "", bonnes: 0 }));
   app.db().newQuery(
-    "SELECT q.reponse AS marque, COUNT(*) AS bonnes FROM questions_partie qp " +
+    "SELECT marque, COUNT(*) AS bonnes FROM (" +
+    "SELECT q.reponse AS marque FROM questions_partie qp " +
     "JOIN parties p ON p.id = qp.partie JOIN questions q ON q.id = qp.question " +
     "WHERE p.utilisateur = {:u} AND q.mode = 'logo' AND qp.correcte = TRUE " +
-    "AND ({:m} = '' OR q.reponse = {:m}) GROUP BY q.reponse",
+    "UNION ALL " +
+    "SELECT q.reponse AS marque FROM reponses_entrainement r JOIN questions q ON q.id = r.question " +
+    "WHERE r.utilisateur = {:u} AND q.mode = 'logo' AND r.correcte = TRUE" +
+    ") WHERE ({:m} = '' OR marque = {:m}) GROUP BY marque",
   ).bind({ u: utilisateurId, m: marque || "" }).all(resultat);
   const compteurs = {};
   for (const ligne of resultat) compteurs[ligne.marque] = ligne.bonnes;
@@ -168,6 +173,81 @@ function leurresParInitiale(mode, bonne, reponses) {
   return memeLettre.concat(autres);
 }
 
+/** Tout ce qu'il faut pour tirer des questions d'une épreuve :
+    - « niveau » : difficulté de chaque question pour ce joueur (sa région
+      rend une marque locale plus facile) ;
+    - « leurresDe(question) » : trois mauvaises réponses, tirées au hasard ;
+    - « jouables » : les questions actives qui ont assez de mauvaises réponses.
+    Partagé par les parties et l'entraînement. */
+function preparerTirage(app, mode, region) {
+  const { difficultePour, difficulteModelePour } = require(`${__hooks}/quiz/regions.js`);
+  const difficulteRegionale = mode === "modele" ? difficulteModelePour : difficultePour;
+  const actives = app.findRecordsByFilter("questions", "mode = {:mode} && actif = true", "", 0, 0, { mode });
+  const niveau = {};
+  for (const r of actives) {
+    niveau[r.id] = difficulteRegionale(r.getString("reponse"), r.getInt("difficulte"), region);
+  }
+  // Réponses de toutes les questions du mode, pas seulement celles de la
+  // difficulté choisie : il y a ainsi plus de noms de même initiale.
+  const toutesReponses = [...new Set(actives.map((r) => r.getString("reponse")))];
+  // Mauvaises réponses : d'abord les leurres choisis pour la question (modèles
+  // proches), puis d'autres réponses du mode, de même initiale si possible.
+  // Pièces : mauvaises réponses de la même famille que l'indice affiché
+  // (« Synchronisation »…), sinon l'indice suffirait à éliminer les autres ;
+  // puis du même modèle 3D (pas de « Roue » pour une pièce du moteur) ; puis
+  // n'importe quelle pièce. Jamais deux réponses que la photo confond
+  // (piston et bielle).
+  const famille = (r) => r.getString("indice");
+  const groupe = (r) => (anatomieDe(r) || {}).modele || "";
+  const parCle = (cle) => {
+    const index = {};
+    for (const r of actives) {
+      const k = cle(r);
+      if (!k) continue;
+      if (!index[k]) index[k] = new Set();
+      index[k].add(r.getString("reponse"));
+    }
+    return index;
+  };
+  const reponsesDeLaFamille = parCle(famille);
+  const reponsesDuGroupe = parCle(groupe);
+  const leurresPiece = (question) => {
+    const bonne = question.getString("reponse");
+    const interdites = new Set([bonne].concat(CONFUSIONS[bonne] || []));
+    const choisies = [];
+    const sources = [
+      reponsesDeLaFamille[famille(question)] || [],
+      reponsesDuGroupe[groupe(question)] || [],
+      toutesReponses,
+    ];
+    for (const source of sources) {
+      for (const r of melanger([...source])) {
+        if (choisies.length >= NB_PROPOSITIONS - 1) return choisies;
+        if (!interdites.has(r)) { choisies.push(r); interdites.add(r); }
+      }
+    }
+    return choisies;
+  };
+  const leurresDeQuestion = (question) => {
+    if (mode === "piece") return leurresPiece(question);
+    const bonne = question.getString("reponse");
+    const propres = melanger(leurresDe(question).filter((r) => r !== bonne));
+    const autres = leurresParInitiale(mode, bonne, toutesReponses)
+      .filter((r) => propres.indexOf(r) === -1);
+    return propres.concat(autres).slice(0, NB_PROPOSITIONS - 1);
+  };
+  // Logos et modèles : les mauvaises réponses peuvent venir de toutes les
+  // autres réponses de l'épreuve, il suffit qu'il y en ait assez. Calculer
+  // les leurres de chacun des ~1000 modèles juste pour le vérifier prenait
+  // plusieurs secondes. Pièces (peu nombreuses, règles de famille et de
+  // confusion) : vérification complète.
+  const distinctes = new Set(toutesReponses.concat(LEURRES_SUPPLEMENTAIRES[mode] || [])).size;
+  const jouables = mode === "piece"
+    ? actives.filter((r) => leurresDeQuestion(r).length === NB_PROPOSITIONS - 1)
+    : (distinctes >= NB_PROPOSITIONS ? actives : []);
+  return { actives, niveau, leurresDe: leurresDeQuestion, jouables };
+}
+
 function propositionsDe(qp) {
   return JSON.parse(toString(qp.get("propositions")) || "[]");
 }
@@ -239,7 +319,7 @@ module.exports = {
   DUREE_MAX_QUESTION_MS, TOLERANCE_RESEAU_MS, PALIERS_BADGES,
   palierAtteint, prochainPalier, bonnesParMarque,
   erreur, joueur, estAdmin, melanger, infosDe, anatomieDe, lienRevision, leurresDe, leurresParInitiale,
-  propositionsDe, questionPublique,
+  preparerTirage, propositionsDe, questionPublique,
   partieDe,
   questionCourante, lignes,
 };
