@@ -1268,6 +1268,98 @@ main {
 
 .bilan-niveaux strong { color: var(--texte); font-weight: 650; }
 
+/* ---- Difficulté Impossible --------------------------------------------- */
+
+/* Une seule carte, centrée. */
+.grille-modes.grille-impossible {
+  grid-template-columns: minmax(0, 360px);
+  justify-content: center;
+}
+
+.carte-impossible .carte-mode-icone { background: var(--accent-100); }
+
+/* Le quart s'affiche une seconde, puis un « ? » le remplace. */
+.cadre-quart { position: relative; }
+
+.masque-quart {
+  display: none;
+  position: absolute;
+  inset: 0;
+  place-items: center;
+  border-radius: inherit;
+  background: var(--surface-3);
+  color: var(--texte-doux);
+  font-size: 3rem;
+  font-weight: 800;
+}
+
+.cadre-quart.cache img { visibility: hidden; }
+.cadre-quart.cache .masque-quart { display: grid; }
+
+/* Barre de réponse écrite. */
+.reponse-ecrite {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.reponse-ecrite input {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 14px;
+  border: 1px solid var(--bordure-forte);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--texte);
+  font: inherit;
+  font-size: 15px;
+}
+
+.reponse-ecrite input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.retour-texte.partiel { color: var(--or); }
+
+.retour-ecriture {
+  display: block;
+  width: 100%;
+  font-size: 13px;
+  color: var(--texte-doux);
+}
+
+/* Correction : la photo entière, le quart montré encadré, le reste assombri. */
+.photo-entiere {
+  position: relative;
+  display: inline-block;
+  line-height: 0;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.cadre-image .photo-entiere img,
+.disposition-jeu .cadre-image .photo-entiere img {
+  position: static;
+  inset: auto;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: min(340px, 34vh);
+}
+
+.repere-quart {
+  position: absolute;
+  width: 50%;
+  height: 50%;
+  box-sizing: border-box;
+  border: 3px solid var(--accent);
+  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.45);
+}
+
+.quart-0 .repere-quart { top: 0; left: 0; }
+.quart-1 .repere-quart { top: 0; left: 50%; }
+.quart-2 .repere-quart { top: 50%; left: 0; }
+.quart-3 .repere-quart { top: 50%; left: 50%; }
+
+.recap-ligne.partiel .recap-marque { color: var(--or); }
+
 /* Écran de fin */
 .carte-resultat {
   text-align: center;
