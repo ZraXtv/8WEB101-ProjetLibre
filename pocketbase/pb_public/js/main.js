@@ -257,12 +257,14 @@ function construireChoixDifficulte() {
 }
 
 /* Partie classée (points, chrono, classement) ou entraînement libre. En
-   entraînement, la difficulté s'adapte toute seule : pas de choix de niveau. */
-const TYPES_JEU = [
-  ["partie", "Partie"],
-  ["entrainement", "Entraînement"],
-];
+   entraînement, la difficulté s'adapte toute seule : pas de choix de niveau.
+   Le choix se fait dans le menu « Jouer » : l'accueil pour une partie,
+   l'accueil avec ?type=entrainement pour l'entraînement. */
 let typeJeu = "partie";
+
+function typeJeuDeLAdresse() {
+  return new URLSearchParams(window.location.search).get("type") === "entrainement" ? "entrainement" : "partie";
+}
 
 function lancerEntrainement(modes) {
   window.location.href = `entrainement.html?modes=${encodeURIComponent(modes)}`;
@@ -280,39 +282,16 @@ function appliquerTypeJeu() {
   }
 }
 
-function construireChoixType(quandChange) {
-  const zone = document.getElementById("choix-type");
-  if (!zone) return;
-  zone.replaceChildren(...TYPES_JEU.map(([cle, libelle]) => {
-    const puce = el("button", "puce", libelle);
-    puce.type = "button";
-    puce.setAttribute("aria-pressed", String(cle === typeJeu));
-    puce.addEventListener("click", () => {
-      typeJeu = cle;
-      try {
-        localStorage.setItem("typeJeu", cle);
-      } catch { /* navigation privée */ }
-      zone.querySelectorAll(".puce").forEach((autre, index) => {
-        autre.setAttribute("aria-pressed", String(TYPES_JEU[index][0] === cle));
-      });
-      appliquerTypeJeu();
-      quandChange();
-    });
-    return puce;
-  }));
-  appliquerTypeJeu();
-}
-
 async function initAccueil() {
   const grille = document.getElementById("grille-modes");
   if (!grille) return;
 
   try {
     difficulteChoisie = localStorage.getItem("difficulte") || "toutes";
-    typeJeu = localStorage.getItem("typeJeu") || "partie";
   } catch { difficulteChoisie = "toutes"; }
   if (!DIFFICULTES.some(([cle]) => cle === difficulteChoisie)) difficulteChoisie = "toutes";
-  if (!TYPES_JEU.some(([cle]) => cle === typeJeu)) typeJeu = "partie";
+  typeJeu = typeJeuDeLAdresse();
+  appliquerTypeJeu();
 
   construireChoixDifficulte();
   document.getElementById("entrainement-tout")?.addEventListener("click", () => lancerEntrainement("toutes"));
@@ -325,7 +304,6 @@ async function initAccueil() {
     return;
   }
 
-  construireChoixType(() => afficherCartesModes(grille, modes));
   afficherCartesModes(grille, modes);
 }
 
@@ -3122,6 +3100,38 @@ function initLogoEnFeu() {
   });
 }
 
+/* Menu « Jouer » : au survol (ou au clavier), deux choix, partie normale ou
+   entraînement. Créé ici plutôt que dans chaque page HTML, comme le bouton
+   du son. Sur mobile, les deux choix sont affichés sous « Jouer ». */
+function initMenuJouer() {
+  const jouer = [...document.querySelectorAll(".nav-links > li > a")]
+    .find((lien) => /(^|\/)index\.html$/.test(lien.getAttribute("href") || ""));
+  if (!jouer) return;
+  const base = jouer.getAttribute("href"); // « index.html » ou « /index.html » (page 404)
+  const ici = window.location.pathname.split("/").pop() || "index.html";
+  const enEntrainement = ici === "entrainement.html" || (ici === "index.html" && typeJeuDeLAdresse() === "entrainement");
+  const enJeu = jouer.getAttribute("aria-current") === "page";
+
+  const sousMenu = el("ul", "sous-menu");
+  sousMenu.setAttribute("aria-label", "Jouer");
+  for (const [libelle, adresse, actif] of [
+    ["Partie normale", base, enJeu && !enEntrainement],
+    // Adresse du dossier, pas « index.html » : PocketBase redirige
+    // index.html vers « / » et perd les paramètres au passage.
+    ["Entraînement", `${base.replace("index.html", "") || "./"}?type=entrainement`, enEntrainement],
+  ]) {
+    const item = el("li");
+    const lien = el("a", null, libelle);
+    lien.href = adresse;
+    if (actif) lien.setAttribute("aria-current", "page");
+    item.appendChild(lien);
+    sousMenu.appendChild(item);
+  }
+  jouer.setAttribute("aria-haspopup", "true");
+  jouer.parentElement.classList.add("avec-sous-menu");
+  jouer.parentElement.appendChild(sousMenu);
+}
+
 function initTheme() {
   const bouton = document.getElementById("bascule-theme");
   const racine = document.documentElement;
@@ -3202,6 +3212,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initSon();
   initTheme();
   initMenuMobile();
+  initMenuJouer();
   initLogoEnFeu();
 
   // La session part en parallèle du contenu : l'attendre avant de demander la
