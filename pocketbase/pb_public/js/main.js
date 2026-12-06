@@ -13,6 +13,8 @@ const DIFFICULTES = [
   ["facile", "Facile"],
   ["moyen", "Moyen"],
   ["difficile", "Difficile"],
+  // Photos de modèles seulement, un quart pendant une seconde, réponse écrite.
+  ["impossible", "Impossible"],
 ];
 
 /* Adresse du serveur PocketBase. Vide quand PocketBase sert lui-même le site
@@ -226,14 +228,23 @@ const INTRO_EPREUVES = {
   facile: "Quatre épreuves faciles",
   moyen: "Quatre épreuves de difficulté moyenne",
   difficile: "Quatre épreuves difficiles",
+  impossible: "Une épreuve impossible",
 };
+
+// Suite de la phrase d'accueil : Impossible ne montre que des photos de modèles.
+const SUITE_IMPOSSIBLE = " : un quart de photo pendant une seconde, et le nom du modèle à écrire.";
+let suiteNormale = null;
 
 function afficherIntroEpreuves() {
   const intro = document.getElementById("intro-epreuves");
   if (intro) intro.textContent = INTRO_EPREUVES[difficulteChoisie] || INTRO_EPREUVES.toutes;
+  const suite = document.getElementById("intro-suite");
+  if (!suite) return;
+  if (suiteNormale === null) suiteNormale = suite.textContent;
+  suite.textContent = difficulteChoisie === "impossible" ? SUITE_IMPOSSIBLE : suiteNormale;
 }
 
-function construireChoixDifficulte() {
+function construireChoixDifficulte(quandChange) {
   const zone = document.getElementById("choix-difficulte");
   if (!zone) return;
   afficherIntroEpreuves();
@@ -251,6 +262,8 @@ function construireChoixDifficulte() {
         autre.setAttribute("aria-pressed", String(DIFFICULTES[index][0] === cle));
       });
       afficherIntroEpreuves();
+      // Impossible n'a qu'une carte : les cartes changent avec la difficulté.
+      if (quandChange) quandChange();
     });
     return puce;
   }));
@@ -293,10 +306,10 @@ async function initAccueil() {
   typeJeu = typeJeuDeLAdresse();
   appliquerTypeJeu();
 
-  construireChoixDifficulte();
+  let modes = [];
+  construireChoixDifficulte(() => afficherCartesModes(grille, modes));
   document.getElementById("entrainement-tout")?.addEventListener("click", () => lancerEntrainement("toutes"));
 
-  let modes = [];
   try {
     modes = await api("/modes");
   } catch {
@@ -307,8 +320,43 @@ async function initAccueil() {
   afficherCartesModes(grille, modes);
 }
 
+/** Carte unique de la difficulté Impossible (photos de modèles). */
+function carteImpossible(infos) {
+  const item = el("li");
+  const carte = el("button", "carte-mode carte-impossible");
+  carte.type = "button";
+  carte.appendChild(el("span", "carte-mode-icone", "💀"));
+  carte.appendChild(el("h2", null, "Impossible"));
+  carte.appendChild(el("p", null,
+    "Un quart de photo pendant une seconde, puis écrivez le modèle. Le modèle rapporte ×3, la marque seule ×1."));
+  const pied = el("div", "carte-mode-pied");
+  const etiquettes = el("span", "etiquettes");
+  const pret = (infos?.questions || 0) >= 1;
+  etiquettes.appendChild(el("span", `etiquette ${pret ? "pret" : "vide"}`,
+    pret ? `${infos.questions} photos` : "bientôt disponible"));
+  const pastille = el("span", "etiquette coefficient", "×3");
+  pastille.title = "Points triplés pour le modèle (×1 pour la marque seule)";
+  etiquettes.appendChild(pastille);
+  pied.appendChild(etiquettes);
+  pied.appendChild(el("span", "carte-mode-jouer", pret ? "Jouer →" : ""));
+  carte.appendChild(pied);
+  carte.disabled = !pret;
+  carte.addEventListener("click", () => {
+    window.location.href = "jeu.html?mode=modele&difficulte=impossible";
+  });
+  item.appendChild(carte);
+  return item;
+}
+
 function afficherCartesModes(grille, modes) {
   const entrainement = typeJeu === "entrainement";
+  // Impossible : une seule épreuve, les photos de modèles.
+  const impossible = !entrainement && difficulteChoisie === "impossible";
+  grille.classList.toggle("grille-impossible", impossible);
+  if (impossible) {
+    grille.replaceChildren(carteImpossible(modes.find((m) => m.mode === "modele")));
+    return;
+  }
   grille.replaceChildren(...modes.map((infos) => {
     const details = MODES[infos.mode] || {};
     const item = el("li");
@@ -432,6 +480,10 @@ function construireCredit(credit) {
 }
 
 function afficherQuestion(question) {
+  if (question.impossible) {
+    afficherQuestionImpossible(question);
+    return;
+  }
   const zone = document.getElementById("zone-jeu");
   partie.verrou = false;
 
@@ -630,14 +682,170 @@ function ajouterSuiteReponse(zoneRetour, resultat, carte) {
   if (blocCredit) zoneRetour.appendChild(blocCredit);
 }
 
+/* Difficulté Impossible : le quart de photo s'affiche une seconde (comptée
+   à partir de son chargement), puis disparaît ; la réponse s'écrit. */
+function afficherQuestionImpossible(question) {
+  const zone = document.getElementById("zone-jeu");
+  partie.verrou = false;
+
+  const barre = el("div", "barre-jeu");
+  barre.appendChild(el("span", null, `Question ${question.position + 1} / ${question.total}`));
+  barre.appendChild(el("span", "score-actuel", `${partie.score} pts`));
+  const jauge = el("div", "jauge");
+  const remplissage = el("div", "jauge-remplissage");
+  remplissage.style.width = `${(question.position / question.total) * 100}%`;
+  jauge.appendChild(remplissage);
+
+  const carte = el("div", "carte-question disposition-jeu question-impossible");
+  carte.appendChild(el("p", "enonce", question.question));
+  carte.appendChild(el("p", "indice-question", "Le modèle seul suffit · la marque seule rapporte ×1"));
+
+  const corps = el("div", "corps-jeu");
+  const cadre = el("div", "cadre-image cadre-quart");
+  const image = el("img");
+  image.alt = "Quart de la photo à identifier";
+  const masque = el("div", "masque-quart", "?");
+  masque.setAttribute("aria-hidden", "true");
+  cadre.append(image, masque);
+  // La seconde ne commence qu'une fois le quart affiché : sur une connexion
+  // lente, le joueur ne doit pas la perdre pendant le chargement.
+  image.addEventListener("load", () => {
+    setTimeout(() => cadre.classList.add("cache"), question.affichageMs || 1000);
+  }, { once: true });
+  image.addEventListener("error", () => cadre.classList.add("cache"), { once: true });
+  image.src = `${SERVEUR}${question.image}`;
+  corps.appendChild(cadre);
+
+  const colonne = el("div", "colonne-reponses");
+  const formulaire = el("form", "reponse-ecrite");
+  const champ = el("input");
+  champ.type = "text";
+  champ.name = "reponse";
+  champ.autocomplete = "off";
+  champ.spellcheck = false;
+  champ.maxLength = 100;
+  champ.placeholder = "Marque et modèle, ou le modèle seul";
+  champ.setAttribute("aria-label", "Votre réponse");
+  const valider = el("button", "btn btn-primary", "Valider");
+  valider.type = "submit";
+  formulaire.append(champ, valider);
+  formulaire.addEventListener("submit", (evenement) => {
+    evenement.preventDefault();
+    repondreImpossible(champ.value, carte);
+  });
+  colonne.appendChild(formulaire);
+
+  const zoneRetour = el("div", "zone-retour avec-astuce");
+  zoneRetour.appendChild(el("p", "retour-attente", "Entrée pour valider. Majuscules, accents et tirets ne comptent pas."));
+  colonne.appendChild(zoneRetour);
+  corps.appendChild(colonne);
+  carte.appendChild(corps);
+  // Temps écoulé : ce qui a été tapé est envoyé (le serveur tranche).
+  carte.insertBefore(construireChrono(question.tempsLimiteMs, () => repondreImpossible(champ.value, carte)), carte.firstChild);
+  carte.dataset.credit = JSON.stringify(question.credit || {});
+
+  zone.replaceChildren(barre, jauge, carte);
+  window.scrollTo({ top: 0 });
+  champ.focus({ preventScroll: true });
+}
+
+async function repondreImpossible(saisie, carte) {
+  if (partie.verrou) return;
+  partie.verrou = true;
+  arreterChrono();
+  carte.querySelectorAll(".reponse-ecrite input, .reponse-ecrite button").forEach((e) => { e.disabled = true; });
+
+  let resultat;
+  try {
+    resultat = await api(`/parties/${partie.id}/reponse`, { method: "POST", body: JSON.stringify({ choix: saisie }) });
+  } catch (erreur) {
+    toast(erreur.message, "erreur");
+    carte.querySelectorAll(".reponse-ecrite input, .reponse-ecrite button").forEach((e) => { e.disabled = false; });
+    partie.verrou = false;
+    return;
+  }
+
+  const ecrit = String(saisie || "").trim();
+  const infos = resultat.impossible || {};
+  const trouve = infos.trouve || 0;
+  partie.score = resultat.score;
+  partie.bonnes = resultat.bonnesReponses;
+  jouerSon(trouve > 0 ? "bonne" : "mauvaise");
+  partie.historique.push({ reponse: resultat.bonneReponse, choix: ecrit, correcte: trouve === 2, trouve });
+  carte.querySelector(".chrono")?.classList.add("fige");
+
+  // La photo entière, enfin servie, avec le quart qui avait été montré.
+  const cadre = carte.querySelector(".cadre-quart");
+  if (cadre && infos.imageEntiere) {
+    const photo = el("div", `photo-entiere quart-${infos.quart}`);
+    const image = el("img");
+    image.alt = resultat.bonneReponse;
+    image.src = `${SERVEUR}${infos.imageEntiere}`;
+    photo.append(image, el("span", "repere-quart"));
+    cadre.classList.remove("cache");
+    cadre.replaceChildren(photo);
+  }
+
+  let message = `Raté — c'était ${resultat.bonneReponse}`;
+  if (trouve === 2) message = "Modèle trouvé !";
+  else if (trouve === 1) message = `Marque trouvée — c'était ${resultat.bonneReponse}`;
+  else if (resultat.tempsEcoule) message = `Temps écoulé — c'était ${resultat.bonneReponse}`;
+
+  const retour = el("div", "retour-reponse");
+  retour.appendChild(el("span", `retour-texte ${trouve === 2 ? "gagne" : trouve === 1 ? "partiel" : "perdu"}`, message));
+  if (trouve > 0) {
+    const secondes = (resultat.dureeMs / 1000).toFixed(1).replace(".", ",");
+    const points = el("span", "retour-points", `+${resultat.points} pts`);
+    points.appendChild(el("span", "retour-bonus",
+      ` ${trouve === 2 ? "modèle ×3" : "marque ×1"}, dont +${resultat.bonusRapidite} rapidité (${secondes} s)`));
+    retour.appendChild(points);
+    // Majuscules, accents et petites fautes ne coûtent rien : on montre
+    // simplement la vraie écriture.
+    if (ecrit !== resultat.bonneReponse) {
+      retour.appendChild(el("span", "retour-ecriture", `Écriture exacte : ${resultat.bonneReponse}`));
+    }
+  } else if (ecrit) {
+    retour.appendChild(el("span", "retour-ecriture", `Vous avez écrit : « ${ecrit} »`));
+  }
+
+  const boutons = el("div", "retour-actions");
+  const suite = el("button", "btn btn-primary btn-suite", resultat.terminee ? "Voir le résultat" : "Question suivante");
+  suite.type = "button";
+  suite.addEventListener("click", async () => {
+    if (resultat.terminee) {
+      afficherResultat();
+      return;
+    }
+    suite.disabled = true;
+    try {
+      const { question } = await api(`/parties/${partie.id}/question`, { method: "POST" });
+      afficherQuestion(question);
+    } catch (erreur) {
+      toast(erreur.message, "erreur");
+      suite.disabled = false;
+    }
+  });
+  boutons.appendChild(suite);
+  retour.appendChild(boutons);
+
+  const zoneRetour = carte.querySelector(".zone-retour") || carte;
+  zoneRetour.querySelector(".retour-attente")?.remove();
+  zoneRetour.appendChild(retour);
+  ajouterSuiteReponse(zoneRetour, resultat, carte);
+  suite.focus({ preventScroll: true });
+  retour.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
 /* Récapitulatif de fin : chaque question avec la bonne réponse et, en cas
    d'erreur, ce qui avait été choisi et le lien pour réviser la pièce. */
 function construireRecapitulatif() {
   if (!partie.historique.length) return null;
   const liste = el("ol", "recap");
   partie.historique.forEach((ligne) => {
-    const item = el("li", `recap-ligne ${ligne.correcte ? "gagne" : "perdu"}`);
-    item.appendChild(el("span", "recap-marque", ligne.correcte ? "✓" : "✗"));
+    // Impossible : la marque seule vaut une demi-réussite (½).
+    const partielle = !ligne.correcte && ligne.trouve === 1;
+    const item = el("li", `recap-ligne ${ligne.correcte ? "gagne" : partielle ? "partiel" : "perdu"}`);
+    item.appendChild(el("span", "recap-marque", ligne.correcte ? "✓" : partielle ? "½" : "✗"));
     const texte = el("span", "recap-texte");
     texte.appendChild(el("strong", null, ligne.reponse));
     if (!ligne.correcte) {
