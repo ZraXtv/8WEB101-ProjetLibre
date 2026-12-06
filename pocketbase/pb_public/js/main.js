@@ -2609,7 +2609,7 @@ function chargerFichierSupra(contexte) {
 
 /** Joue l'enregistrement pendant la traversée, de gauche à droite, avec un
     fondu de sortie. */
-function jouerFichierSupra(contexte, tampon, t0) {
+function jouerFichierSupra(contexte, tampon, t0, sortieGenerale = contexte.destination) {
   const traversee = SON_SUPRA.sortie;
   const duree = Math.min(tampon.duration - FICHIER_SUPRA.debutS, traversee + 1.2);
   const source = contexte.createBufferSource();
@@ -2623,7 +2623,7 @@ function jouerFichierSupra(contexte, tampon, t0) {
     panoramique.pan.setValueAtTime(-0.8, t0);
     panoramique.pan.linearRampToValueAtTime(0.8, t0 + traversee);
   }
-  source.connect(volume).connect(panoramique).connect(contexte.destination);
+  source.connect(volume).connect(panoramique).connect(sortieGenerale);
   source.start(t0, FICHIER_SUPRA.debutS, duree);
 }
 
@@ -2758,13 +2758,12 @@ function jouerBruitsSupra(contexte, t0, sortie) {
 /** Grosse flamme à l'échappement à chaque pétarade (avec ou sans son). */
 function programmerDetonations(entete) {
   const echappement = entete.querySelector(".voiture-echappement");
-  if (!echappement) return;
-  for (const instant of SON_SUPRA.petarades) {
-    setTimeout(() => {
-      echappement.classList.add("detonation");
-      setTimeout(() => echappement.classList.remove("detonation"), 90);
-    }, instant * 1000);
-  }
+  if (!echappement) return () => {};
+  const minuteries = SON_SUPRA.petarades.map((instant) => setTimeout(() => {
+    echappement.classList.add("detonation");
+    setTimeout(() => echappement.classList.remove("detonation"), 90);
+  }, instant * 1000));
+  return () => minuteries.forEach(clearTimeout);
 }
 
 /** Courbe de saturation (plus « k » est grand, plus le son est rugueux). */
@@ -2862,7 +2861,7 @@ function genererMoteurSupra(contexte) {
 /** Moteur 6 cylindres en ligne turbo qui traverse de gauche à droite.
     Fréquence d'allumage = régime / 20 (3 explosions par tour). Renvoie le
     nœud de sortie (panoramique), pour y brancher les autres bruits. */
-function jouerMoteurSupra(contexte, t0) {
+function jouerMoteurSupra(contexte, t0, sortieGenerale = contexte.destination) {
   const { rupteur, lancement, sortie, fin } = SON_SUPRA;
 
   // Sortie : volume général, puis position gauche-droite qui suit la voiture
@@ -2874,7 +2873,7 @@ function jouerMoteurSupra(contexte, t0) {
     panoramique.pan.linearRampToValueAtTime(-0.55, t0 + lancement);
     panoramique.pan.linearRampToValueAtTime(0.9, t0 + sortie);
   }
-  panoramique.connect(contexte.destination);
+  panoramique.connect(sortieGenerale);
 
   const volume = contexte.createGain();
   volume.gain.setValueAtTime(0.0001, t0);
@@ -2966,7 +2965,7 @@ function jouerMoteurSupra(contexte, t0) {
 /** Écho de tunnel : réponse impulsionnelle générée (échos nets sur les
     parois entre 25 et 110 ms, puis traîne qui décroît en ~1,6 s), passée
     dans une réverbération par convolution. Renvoie l'entrée de l'écho. */
-function creerEchoTunnel(contexte) {
+function creerEchoTunnel(contexte, sortieGenerale = contexte.destination) {
   const taux = contexte.sampleRate;
   const duree = 1.8;
   const reponse = contexte.createBuffer(2, Math.ceil(taux * duree), taux);
@@ -2989,26 +2988,49 @@ function creerEchoTunnel(contexte) {
   sourdine.frequency.value = 3500;
   const dosage = contexte.createGain();
   dosage.gain.value = SON_SUPRA.echoTunnel;
-  convolution.connect(sourdine).connect(dosage).connect(contexte.destination);
+  convolution.connect(sourdine).connect(dosage).connect(sortieGenerale);
   return convolution;
 }
 
 /** Fait rugir la voiture, si le son est déverrouillé. */
-async function jouerSonSupra() {
-  // Respecte le bouton « Couper le son » de la barre de navigation.
-  if (sonCoupe()) return;
-  const contexte = contexteAudioPret();
-  if (!contexte) return;
-  // Le fichier est déjà chargé depuis le premier clic : pas d'attente ici.
-  const tampon = await chargerFichierSupra(contexte);
-  const t0 = contexte.currentTime + 0.02;
-  if (tampon) {
-    jouerFichierSupra(contexte, tampon, t0);
-    return;
-  }
-  const sortie = jouerMoteurSupra(contexte, t0);
-  jouerBruitsSupra(contexte, t0, sortie);
-  if (SON_SUPRA.echoTunnel > 0) sortie.connect(creerEchoTunnel(contexte));
+/** Fait rugir la voiture. Tout le son du passage passe par un volume
+    général : la fonction renvoyée l'éteint en fondu (souris qui quitte le
+    logo pendant l'animation), même si le son n'a pas encore démarré. */
+function jouerSonSupra() {
+  let coupe = false;
+  let couper = () => { coupe = true; };
+  (async () => {
+    // Respecte le bouton « Couper le son » de la barre de navigation.
+    if (sonCoupe()) return;
+    const contexte = contexteAudioPret();
+    if (!contexte) return;
+    // Le fichier est déjà chargé depuis le premier clic : pas d'attente ici.
+    const tampon = await chargerFichierSupra(contexte);
+    if (coupe) return; // la souris est partie pendant le chargement
+    const sortieGenerale = contexte.createGain();
+    sortieGenerale.connect(contexte.destination);
+    couper = () => fondreAuSilence(contexte, sortieGenerale);
+    const t0 = contexte.currentTime + 0.02;
+    if (tampon) {
+      jouerFichierSupra(contexte, tampon, t0, sortieGenerale);
+      return;
+    }
+    const sortie = jouerMoteurSupra(contexte, t0, sortieGenerale);
+    jouerBruitsSupra(contexte, t0, sortie);
+    if (SON_SUPRA.echoTunnel > 0) sortie.connect(creerEchoTunnel(contexte, sortieGenerale));
+  })();
+  return () => couper();
+}
+
+/** Fondu vers le silence en ~0,6 s, puis le passage est débranché : les
+    sons programmés pour plus tard ne s'entendent plus. */
+function fondreAuSilence(contexte, sortieGenerale) {
+  const maintenant = contexte.currentTime;
+  const volume = sortieGenerale.gain;
+  volume.cancelScheduledValues(maintenant);
+  volume.setValueAtTime(volume.value, maintenant);
+  volume.setTargetAtTime(0, maintenant, 0.15); // ~95 % du chemin en 0,45 s
+  setTimeout(() => sortieGenerale.disconnect(), 900);
 }
 
 /** Rangée de flammes au bas de l'en-tête, créée au premier embrasement.
@@ -3099,6 +3121,8 @@ function initLogoEnFeu() {
   let montee = null;
   let allumage = null;
   let arreterVoiture = () => {};
+  let arreterSon = () => {};
+  let arreterDetonations = () => {};
 
   logo.addEventListener("pointerenter", (evenement) => {
     if (evenement.pointerType !== "mouse") return;
@@ -3108,8 +3132,8 @@ function initLogoEnFeu() {
       programmerBraises(creerFlammes(entete));
       entete.classList.add("en-feu");
       arreterVoiture = animerVoiture(entete);
-      jouerSonSupra();
-      programmerDetonations(entete);
+      arreterSon = jouerSonSupra();
+      arreterDetonations = programmerDetonations(entete);
     }, EASTER_EGG.allumageMs);
   });
 
@@ -3119,6 +3143,11 @@ function initLogoEnFeu() {
     logo.classList.remove("regime-monte", "rupteur");
     entete.classList.remove("en-feu");
     arreterVoiture();
+    // Le son s'éteint en fondu au lieu de continuer jusqu'au bout.
+    arreterSon();
+    arreterDetonations();
+    arreterSon = () => {};
+    arreterDetonations = () => {};
   });
 }
 
