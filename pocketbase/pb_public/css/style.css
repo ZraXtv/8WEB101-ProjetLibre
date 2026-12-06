@@ -1641,7 +1641,21 @@ tbody tr:hover { background: var(--surface-2); }
   box-shadow: 0 0 0 3px var(--couleur-palier), 0 6px 14px -8px rgba(0, 0, 0, 0.5);
 }
 
-.badge-medaille img { width: 70%; height: 70%; object-fit: contain; }
+/* Le logo est posé dans le cercle (position absolue) : un pourcentage de
+   taille dans une grille peut se calculer d'après l'image elle-même, et un
+   logo très haut (Lincoln, 60 × 177 px) débordait de la médaille. */
+.badge-medaille {
+  position: relative;
+  overflow: hidden;
+}
+
+.badge-medaille img {
+  position: absolute;
+  inset: 15%;
+  width: 70%;
+  height: 70%;
+  object-fit: contain;
+}
 
 .badge-initiale {
   font-size: 1.6rem;
