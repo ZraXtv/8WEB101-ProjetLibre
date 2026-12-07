@@ -474,7 +474,14 @@ function construireCadreImage(question) {
   const cadre = el("div", "cadre-image");
   const image = el("img");
   image.src = `${SERVEUR}${question.image}`;
-  image.alt = "Image à identifier";
+  // Texte alternatif qui dit ce qu'il faut reconnaître, sans donner la
+  // réponse (« Image à identifier » ne disait pas si c'était un logo, une
+  // voiture ou une pièce).
+  image.alt = {
+    logo: "Logo de la marque à reconnaître",
+    modele: "Photo du modèle de voiture à reconnaître",
+    piece: "Photo de la pièce mécanique à reconnaître",
+  }[question.mode] || "Image à reconnaître";
   cadre.appendChild(image);
   return cadre;
 }

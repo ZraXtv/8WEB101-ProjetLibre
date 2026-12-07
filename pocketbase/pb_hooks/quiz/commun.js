@@ -260,6 +260,7 @@ function questionPublique(question, qp, partie) {
   return {
     position: qp.getInt("position"),
     total: partie.getInt("nb_questions"),
+    mode: question.getString("mode"),
     question: MODES[question.getString("mode")].question,
     // Terminologie : pas d'image, la définition tient lieu d'énoncé.
     image: question.getString("image")
