@@ -2470,6 +2470,19 @@ function initOngletsAdmin() {
     }
   };
   for (const [cle, onglet] of Object.entries(onglets)) onglet.addEventListener("click", () => ouvrir(cle));
+  // Clavier, comme des onglets classiques : flèches gauche / droite, Début
+  // et Fin passent d'un onglet à l'autre (un seul est dans l'ordre de Tab).
+  const cles = Object.keys(onglets);
+  document.querySelector(".onglets-admin").addEventListener("keydown", (evenement) => {
+    const actuel = cles.findIndex((cle) => onglets[cle] === document.activeElement);
+    if (actuel === -1) return;
+    const cible = { ArrowRight: actuel + 1, ArrowLeft: actuel - 1, Home: 0, End: cles.length - 1 }[evenement.key];
+    if (cible === undefined) return;
+    evenement.preventDefault();
+    const cle = cles[(cible + cles.length) % cles.length];
+    ouvrir(cle);
+    onglets[cle].focus();
+  });
   ouvrir(location.hash === "#joueurs" ? "joueurs" : "questions");
 }
 
