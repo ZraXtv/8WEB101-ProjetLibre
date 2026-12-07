@@ -808,7 +808,6 @@ function afficherQuestionImpossible(question) {
   carte.appendChild(corps);
   // Temps écoulé : ce qui a été tapé est envoyé (le serveur tranche).
   carte.insertBefore(construireChrono(question.tempsLimiteMs, () => repondreImpossible(champ.value, carte)), carte.firstChild);
-  carte.dataset.credit = JSON.stringify(question.credit || {});
 
   zone.replaceChildren(barre, jauge, carte);
   window.scrollTo({ top: 0 });
@@ -856,6 +855,7 @@ async function repondreImpossible(saisie, carte) {
   if (trouve === 2) message = "Modèle trouvé !";
   else if (trouve === 1) message = `Marque trouvée — c'était ${resultat.bonneReponse}`;
   else if (resultat.tempsEcoule) message = `Temps écoulé — c'était ${resultat.bonneReponse}`;
+  annoncer(message.replace(" — ", ", "));
 
   const retour = el("div", "retour-reponse");
   retour.appendChild(el("span", `retour-texte ${trouve === 2 ? "gagne" : trouve === 1 ? "partiel" : "perdu"}`, message));
