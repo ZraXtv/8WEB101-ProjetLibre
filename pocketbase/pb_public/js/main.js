@@ -427,25 +427,76 @@ function arreterChrono() {
   arreterZoom();
 }
 
-/* ---- Zoom : l'image s'élargit d'un niveau à chaque palier ----
-   Le serveur ne sert un niveau qu'une fois atteint (403 avant) : la page
-   le demande à chaque palier, un peu après, et réessaie si elle est en
-   avance. L'image est téléchargée puis affichée d'un coup, sans
-   clignotement ; un second chargement serait refait, rien n'étant mis en
-   cache côté navigateur (Cache-Control: no-store, anti-triche). */
-const zoomEnCours = { minuteries: [], actif: false };
+/* ---- Zoom : la vue recule en continu, du gros plan à l'image entière ----
+   Le serveur ne sert chaque image (niveaux 1 à 4) qu'au début de son palier
+   (403 avant) : l'image entière ne quitte jamais le serveur en avance. La
+   page la demande à ce moment-là, la cadre exactement comme la vue
+   précédente se terminait (cadrages de cadres.json, transmis avec la
+   question), puis la fait reculer jusqu'à son propre cadrage pendant le
+   reste du palier : le recul paraît continu. Les points en jeu baissent en
+   même temps, comme au serveur (de 400 à 100). */
+const zoomEnCours = { minuteries: [], intervalle: null, actif: false };
 
 function arreterZoom() {
   zoomEnCours.actif = false;
   zoomEnCours.minuteries.splice(0).forEach(clearTimeout);
+  clearInterval(zoomEnCours.intervalle);
+  zoomEnCours.intervalle = null;
+}
+
+/* Rectangle du cadrage précédent, en fractions de la vue (carrée) qui
+   affiche l'image du niveau courant. Niveaux 1 à 3 : l'image est un
+   cadrage carré qui remplit la vue. Niveau 4 : l'image entière, centrée
+   dans la vue (bandes sur les côtés ou en haut et en bas). */
+function rectangleDepart(cadres, niveau, image) {
+  const [g, h, d, b] = cadres[niveau - 1];
+  if (niveau < 4) {
+    const [G, H, D, B] = cadres[niveau];
+    return { x: (g - G) / (D - G), y: (h - H) / (B - H), l: (d - g) / (D - G), t: (b - h) / (B - H) };
+  }
+  const largeur = image.naturalWidth, hauteur = image.naturalHeight;
+  const lv = largeur >= hauteur ? 1 : largeur / hauteur;
+  const hv = largeur >= hauteur ? hauteur / largeur : 1;
+  const x0 = (1 - lv) / 2, y0 = (1 - hv) / 2;
+  return { x: x0 + g * lv, y: y0 + h * hv, l: (d - g) * lv, t: (b - h) * hv };
+}
+
+/* Place l'image pour qu'elle montre d'abord « rect », puis l'anime jusqu'à
+   son cadrage complet en dureeMs. Un agrandissement d'un facteur s autour
+   du point O envoie X sur O + s(X - O) : pour que rect remplisse la vue,
+   s = 1 / largeur de rect et O = rect.x / (1 - rect.l). */
+function animerRecul(image, rect, dureeMs, animer) {
+  image.style.transition = "none";
+  if (rect.l < 0.999) {
+    image.style.transformOrigin = `${(rect.x / (1 - rect.l)) * 100}% ${(rect.y / (1 - rect.t)) * 100}%`;
+    image.style.transform = `scale(${1 / rect.l})`;
+  } else {
+    image.style.transform = "none";
+  }
+  if (!animer) {
+    image.style.transform = "none";
+    return;
+  }
+  void image.offsetWidth; // applique la position de départ avant l'animation
+  image.style.transition = `transform ${Math.max(200, dureeMs)}ms linear`;
+  image.style.transform = "scale(1)";
 }
 
 function demarrerZoom(cadre, image, question) {
-  const { niveaux, paliersMs, points } = question.zoom;
+  const { niveaux, paliersMs, points, cadres } = question.zoom;
   arreterZoom();
   zoomEnCours.actif = true;
   cadre.classList.add("cadre-zoom");
   cadre.dataset.image = question.image;
+  const debut = performance.now();
+  // Recul animé, sauf si le système demande de réduire les animations (on
+  // passe alors d'une image à l'autre sans mouvement) ou sans cadrages.
+  const animer = !!cadres && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const vue = el("div", "zoom-vue");
+  image.classList.add("zoom-image");
+  cadre.replaceChildren(vue);
+  vue.appendChild(image);
 
   const indicateur = el("div", "indicateur-zoom");
   const texte = el("span", "indicateur-zoom-texte");
@@ -455,48 +506,56 @@ function demarrerZoom(cadre, image, question) {
   indicateur.append(texte, reperes);
   cadre.appendChild(indicateur);
 
-  const afficherNiveau = (n) => {
-    texte.textContent = n < niveaux ? `Niveau ${n} / ${niveaux} · ${points[n - 1]} pts en jeu` : `Image entière · ${points[n - 1]} pts en jeu`;
-    reperes.querySelectorAll(".repere-zoom").forEach((r, i) => r.classList.toggle("atteint", i < n));
-    image.alt = n < niveaux ? `Gros plan, niveau ${n} sur ${niveaux}, de l'image à reconnaître` : "Image entière à reconnaître";
+  const [maximum, minimum] = points;
+  const dureeTotale = niveaux * paliersMs;
+  const afficherPoints = () => {
+    const avancement = Math.min(1, (performance.now() - debut) / dureeTotale);
+    texte.textContent = `${Math.round((maximum - (maximum - minimum) * avancement) / 10) * 10} pts en jeu`;
   };
+  afficherPoints();
+  zoomEnCours.intervalle = setInterval(afficherPoints, 200);
 
   const charger = async (n, essai = 0) => {
     if (!zoomEnCours.actif) return;
     try {
       const reponse = await fetch(`${SERVEUR}${question.image}&niveau=${n}`);
       if (reponse.status === 403 && essai < 8) {
-        zoomEnCours.minuteries.push(setTimeout(() => charger(n, essai + 1), 250));
+        zoomEnCours.minuteries.push(setTimeout(() => charger(n, essai + 1), 200));
         return;
       }
       if (!reponse.ok || !zoomEnCours.actif) return;
       const adresse = URL.createObjectURL(await reponse.blob());
+      const chargee = new Image();
+      chargee.src = adresse;
+      await chargee.decode();
+      if (!zoomEnCours.actif) return;
       const ancienne = image.src;
       image.src = adresse;
       if (ancienne.startsWith("blob:")) URL.revokeObjectURL(ancienne);
-      afficherNiveau(n);
-    } catch { /* réseau coupé : le niveau précédent reste affiché */ }
+      const finPalier = n * paliersMs - (performance.now() - debut);
+      if (cadres) animerRecul(image, rectangleDepart(cadres, n, chargee), finPalier, animer);
+      reperes.querySelectorAll(".repere-zoom").forEach((r, i) => r.classList.toggle("atteint", i < n));
+      image.alt = n < niveaux ? `Gros plan, niveau ${n} sur ${niveaux}, de l'image à reconnaître` : "Image entière à reconnaître";
+    } catch { /* réseau coupé : l'image précédente reste affichée */ }
   };
 
-  afficherNiveau(1);
   charger(1);
   for (let n = 2; n <= niveaux; n++) {
-    zoomEnCours.minuteries.push(setTimeout(() => charger(n), (n - 1) * paliersMs + 100));
+    zoomEnCours.minuteries.push(setTimeout(() => charger(n), (n - 1) * paliersMs + 50));
   }
 }
 
-/* Après la réponse : l'image entière, et le niveau auquel on a répondu. */
+/* Après la réponse : l'image entière, sans animation, et les points. */
 function devoilerZoom(carte, resultat) {
   const cadre = carte.querySelector(".cadre-zoom");
   if (!cadre) return;
   const image = cadre.querySelector("img");
+  image.style.transition = "none";
+  image.style.transform = "none";
   image.src = `${SERVEUR}${cadre.dataset.image}&entiere=1`;
   image.alt = resultat.bonneReponse;
   const texte = cadre.querySelector(".indicateur-zoom-texte");
-  if (texte && resultat.niveauZoom) {
-    texte.textContent = resultat.correcte
-      ? `Trouvé au niveau ${resultat.niveauZoom} / 4` : "Image entière";
-  }
+  if (texte) texte.textContent = resultat.correcte ? `Trouvé : +${resultat.points} pts` : "Image entière";
   cadre.querySelectorAll(".repere-zoom").forEach((r) => r.classList.add("atteint"));
 }
 
@@ -748,7 +807,7 @@ async function repondre(choix, zonePropositions, carte) {
     const points = el("span", "retour-points", `+${resultat.points} pts`);
     // Zoom : le niveau fait le barème, il n'y a pas de bonus de rapidité.
     points.appendChild(el("span", "retour-bonus", resultat.niveauZoom
-      ? ` au niveau ${resultat.niveauZoom} sur 4 (${secondes} s)`
+      ? ` trouvé en ${secondes} s`
       : ` dont +${resultat.bonusRapidite} rapidité (${secondes} s)`));
     retour.appendChild(points);
   }
