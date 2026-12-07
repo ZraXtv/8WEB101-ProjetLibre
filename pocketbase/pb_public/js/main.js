@@ -424,6 +424,17 @@ function construireChrono(limiteMs, quandEcoule) {
   return bloc;
 }
 
+/* Bonne ou mauvaise réponse : la couleur seule (vert, rouge) ne suffit pas
+   à une personne daltonienne. Une marque ✓ / ✗ s'ajoute au bouton, et un
+   texte masqué le dit aux lecteurs d'écran. */
+function marquerProposition(bouton, etat) {
+  bouton.classList.add(etat);
+  const correcte = etat === "correcte";
+  const marque = el("span", "marque-proposition", correcte ? "✓" : "✗");
+  marque.setAttribute("aria-hidden", "true");
+  bouton.append(marque, el("span", "visuellement-cache", correcte ? " : bonne réponse" : " : votre réponse, fausse"));
+}
+
 function construireCadreImage(question) {
   // Terminologie : pas d'image, la définition prend sa place.
   if (!question.image) {
@@ -551,8 +562,8 @@ async function repondre(choix, zonePropositions, carte) {
 
   zonePropositions.querySelectorAll(".proposition").forEach((bouton) => {
     bouton.disabled = true;
-    if (bouton.dataset.choix === resultat.bonneReponse) bouton.classList.add("correcte");
-    else if (bouton.dataset.choix === choix) bouton.classList.add("incorrecte");
+    if (bouton.dataset.choix === resultat.bonneReponse) marquerProposition(bouton, "correcte");
+    else if (bouton.dataset.choix === choix) marquerProposition(bouton, "incorrecte");
   });
 
   carte.querySelector(".chrono")?.classList.add("fige");
@@ -929,8 +940,8 @@ async function repondreEntrainement(choix, zonePropositions, carte) {
 
   zonePropositions.querySelectorAll(".proposition").forEach((bouton) => {
     bouton.disabled = true;
-    if (bouton.dataset.choix === resultat.bonneReponse) bouton.classList.add("correcte");
-    else if (bouton.dataset.choix === choix) bouton.classList.add("incorrecte");
+    if (bouton.dataset.choix === resultat.bonneReponse) marquerProposition(bouton, "correcte");
+    else if (bouton.dataset.choix === choix) marquerProposition(bouton, "incorrecte");
   });
 
   const retour = el("div", "retour-reponse");

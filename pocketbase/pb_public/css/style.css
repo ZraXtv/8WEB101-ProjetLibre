@@ -944,6 +944,14 @@ main {
 
 .proposition.incorrecte::before { background: var(--rouge-500); width: 3px; }
 
+/* Marque ✓ / ✗ en bout de bouton, en plus de la couleur. */
+.marque-proposition {
+  margin-left: auto;
+  padding-left: 0.6rem;
+  font-weight: 800;
+  font-size: 1.05em;
+}
+
 .retour-reponse {
   display: flex;
   align-items: center;
