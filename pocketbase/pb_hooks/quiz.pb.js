@@ -222,6 +222,9 @@ routerAdd("POST", "/api/quiz/parties/{id}/reponse", (e) => {
       tempsEcoule,
       bonneReponse,
       revision: q.lienRevision(question),
+      // Épreuve de la question : le libellé de l'explication en dépend
+      // (« À quoi ça sert » pour une pièce, « Le saviez-vous » pour un terme).
+      modeQuestion: question.getString("mode"),
       explication: question.getString("explication") || null,
       infos: q.infosDe(question),
       points,

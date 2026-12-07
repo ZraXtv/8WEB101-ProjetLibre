@@ -496,7 +496,7 @@ function afficherQuestion(question) {
   // chaque réponse puis rétrécit à la question suivante, et la page saute.
   // Les logos (fiche de la marque), les modèles (astuce) et les pièces
   // (explication) affichent un texte de plus : leur zone est plus haute.
-  const avecTexte = ["logo", "modele", "piece"].includes(partie.mode);
+  const avecTexte = ["logo", "modele", "piece", "terminologie"].includes(partie.mode);
   const zoneRetour = el("div", `zone-retour${avecTexte ? " avec-astuce" : ""}`);
   // Rappel des raccourcis, visible seulement sur ordinateur.
   zoneRetour.appendChild(el("p", "retour-attente", "Touches 1 à 4 pour répondre, Entrée pour continuer."));
@@ -628,10 +628,12 @@ function ajouterSuiteReponse(zoneRetour, resultat, carte) {
     zoneRetour.appendChild(fiche);
   }
 
-  // Pièces : à quoi sert la pièce, dans le même encadré que l'astuce des modèles.
+  // Pièces (à quoi sert la pièce) et terminologie (un exemple, une
+  // précision), dans le même encadré que l'astuce des modèles.
   if (resultat.explication) {
     const explication = el("p", "astuce");
-    explication.appendChild(el("strong", null, "À quoi ça sert : "));
+    const libelle = resultat.modeQuestion === "terminologie" ? "Le saviez-vous : " : "À quoi ça sert : ";
+    explication.appendChild(el("strong", null, libelle));
     explication.appendChild(document.createTextNode(resultat.explication));
     zoneRetour.appendChild(explication);
   }
