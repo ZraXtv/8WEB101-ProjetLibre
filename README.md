@@ -236,6 +236,15 @@ outils de développement et le classement n'aurait aucune valeur. Pour la
 même raison, la collection `questions` n'est pas lisible par l'API standard
 de PocketBase : seuls les hooks du jeu et le tableau de bord y accèdent.
 
+### Classement
+
+Les 50 meilleurs joueurs, toutes épreuves confondues ou par épreuve (hors
+terminologie). La ligne du joueur connecté est surlignée avec une pastille
+« vous » ; s'il n'est pas dans les 50 premiers, sa position s'ajoute en bas
+du tableau après « … » (deux joueurs ex æquo ont le même rang). Sur
+téléphone, les colonnes « Parties » et « Bonnes réponses » passent en petit
+sous le nom, pour que le tableau tienne dans la largeur de l'écran.
+
 ### Barème
 
 - 100 points par bonne réponse, multipliés par la difficulté (1 à 3) et
@@ -373,7 +382,8 @@ obtenu est envoyé dans l'en-tête `Authorization`. Le jeu a sa propre API :
 | POST | `/api/quiz/parties/<id>/question` | Afficher la question en cours et démarrer son chrono |
 | GET | `/api/quiz/parties/<id>/image` | Image de la question en cours |
 | POST | `/api/quiz/parties/<id>/reponse` | Répondre à la question en cours |
-| GET | `/api/quiz/classement?mode=` | Meilleurs scores |
+| GET | `/api/quiz/classement?mode=` | Meilleurs scores (50 premiers ; la ligne du joueur connecté est marquée `moi`) |
+| GET | `/api/quiz/classement/moi?mode=` | Rang du joueur connecté, même hors des 50 premiers |
 | GET | `/api/quiz/mes-statistiques` | Statistiques personnelles |
 | GET | `/api/quiz/ma-progression` | Score de chaque partie terminée, pour la courbe |
 | GET | `/api/quiz/mes-badges` | Badges par marque et progression vers le palier suivant |

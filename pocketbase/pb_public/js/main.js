@@ -1062,6 +1062,32 @@ async function initEntrainement(promesseUtilisateur) {
 
 let modeClassement = "";
 
+/* Une ligne du classement. Sur téléphone, les colonnes « secondaires » sont
+   masquées et leur contenu passe en petit sous le nom du joueur. */
+function ligneClassement(ligne, rang, regions) {
+  const tr = el("tr");
+  const celluleRang = el("td");
+  const medailles = ["or", "argent", "bronze"];
+  celluleRang.appendChild(el("span", `rang ${medailles[rang - 1] || ""}`.trim(), String(rang)));
+  tr.appendChild(celluleRang);
+  const celluleJoueur = el("td", "cellule-joueur");
+  const drapeau = creerDrapeau(ligne.region, regions);
+  if (drapeau) celluleJoueur.appendChild(drapeau);
+  celluleJoueur.appendChild(el("span", "nom-joueur", ligne.nom));
+  const parties = `${ligne.parties_jouees} partie${ligne.parties_jouees > 1 ? "s" : ""}`;
+  const bonnes = `${ligne.total_bonnes} bonne${ligne.total_bonnes > 1 ? "s" : ""} réponse${ligne.total_bonnes > 1 ? "s" : ""}`;
+  celluleJoueur.appendChild(el("span", "detail-mobile", `${parties} · ${bonnes}`));
+  tr.appendChild(celluleJoueur);
+  if (ligne.moi) {
+    tr.classList.add("ligne-moi");
+    celluleJoueur.querySelector(".nom-joueur").after(el("span", "etiquette etiquette-moi", "vous"));
+  }
+  tr.appendChild(el("td", "cellule-score", `${ligne.meilleur_score} pts`));
+  tr.appendChild(el("td", "col-secondaire", String(ligne.parties_jouees)));
+  tr.appendChild(el("td", "col-secondaire", String(ligne.total_bonnes)));
+  return tr;
+}
+
 async function chargerClassement() {
   const zone = document.getElementById("zone-classement");
   if (!zone) return;
@@ -1088,32 +1114,33 @@ async function chargerClassement() {
     return;
   }
 
-  const table = el("table");
+  // Sur téléphone, les colonnes « secondaires » sont masquées et leur
+  // contenu passe en petit sous le nom du joueur : le tableau tient alors
+  // dans la largeur de l'écran, sans défilement horizontal.
+  const table = el("table", "table-classement");
   const entete = el("thead");
   const ligneEntete = el("tr");
-  ["", "Joueur", "Meilleur score", "Parties", "Bonnes réponses"].forEach((titre) => {
-    ligneEntete.appendChild(el("th", null, titre));
-  });
+  [["", ""], ["Joueur", ""], ["Meilleur score", ""], ["Parties", "col-secondaire"], ["Bonnes réponses", "col-secondaire"]]
+    .forEach(([titre, classe]) => ligneEntete.appendChild(el("th", classe || null, titre)));
   entete.appendChild(ligneEntete);
   table.appendChild(entete);
 
   const corps = el("tbody");
-  lignes.forEach((ligne, index) => {
-    const tr = el("tr");
-    const celluleRang = el("td");
-    const medailles = ["or", "argent", "bronze"];
-    celluleRang.appendChild(el("span", `rang ${medailles[index] || ""}`.trim(), String(index + 1)));
-    tr.appendChild(celluleRang);
-    const celluleJoueur = el("td", "cellule-joueur");
-    const drapeau = creerDrapeau(ligne.region, regions);
-    if (drapeau) celluleJoueur.appendChild(drapeau);
-    celluleJoueur.appendChild(document.createTextNode(ligne.nom));
-    tr.appendChild(celluleJoueur);
-    tr.appendChild(el("td", null, `${ligne.meilleur_score} pts`));
-    tr.appendChild(el("td", null, String(ligne.parties_jouees)));
-    tr.appendChild(el("td", null, String(ligne.total_bonnes)));
-    corps.appendChild(tr);
-  });
+  lignes.forEach((ligne, index) => corps.appendChild(ligneClassement(ligne, index + 1, regions)));
+
+  // Joueur connecté absent des 50 premiers : sa position, après « … ».
+  if (lireJeton() && !lignes.some((ligne) => ligne.moi)) {
+    try {
+      const moi = await api(`/classement/moi${modeClassement ? `?mode=${modeClassement}` : ""}`);
+      if (moi) {
+        const separation = el("tr", "ligne-separation");
+        const cellule = el("td", null, "…");
+        cellule.colSpan = 5;
+        separation.appendChild(cellule);
+        corps.append(separation, ligneClassement(moi, moi.rang, regions));
+      }
+    } catch { /* pas de position à montrer */ }
+  }
   table.appendChild(corps);
 
   const cadre = el("div", "table-wrapper");
