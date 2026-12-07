@@ -203,12 +203,14 @@ routerAdd("POST", "/api/quiz/parties/{id}/reponse", (e) => {
     let points = 0, bonus = 0;
     // Zoom : niveau affiché au moment de répondre, d'après le temps mesuré
     // par le serveur (un palier toutes les 5 s).
-    const zoom = p.getString("mode") === "zoom" ? require(`${__hooks}/quiz/zoom.js`).ZOOM : null;
+    const zoomModule = p.getString("mode") === "zoom" ? require(`${__hooks}/quiz/zoom.js`) : null;
+    const zoom = zoomModule ? zoomModule.ZOOM : null;
     const niveauZoom = zoom ? Math.min(zoom.niveaux, 1 + Math.floor(dureeMs / zoom.paliersMs)) : null;
     if (zoom && correcte) {
-      // Plus tôt on reconnaît l'image, plus on gagne : 400, 300, 200 puis
-      // 100 points. Pas de bonus de rapidité, le barème en tient déjà lieu.
-      points = zoom.points[niveauZoom - 1];
+      // Plus tôt on reconnaît l'image, plus on gagne : de 400 points à la
+      // première seconde à 100 à la fin, en baissant régulièrement. Pas de
+      // bonus de rapidité, le barème en tient déjà lieu.
+      points = zoomModule.pointsZoom(dureeMs);
     } else if (impossible && trouve > 0) {
       // Base fixe : ×3 pour le modèle, ×1 pour la marque, plus la rapidité.
       const rapidite = Math.max(0, q.DUREE_MAX_QUESTION_MS - dureeMs) / q.DUREE_MAX_QUESTION_MS;

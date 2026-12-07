@@ -14,9 +14,20 @@ const ZOOM = {
   epreuves: ["logo", "piece", "modele"],
   niveaux: 4,
   paliersMs: 5000,
-  // Points d'une bonne réponse selon le niveau affiché au moment de répondre.
-  points: [400, 300, 200, 100],
+  // Points d'une bonne réponse : de 400 à la première seconde à 100 à la
+  // fin du temps, en baissant régulièrement (la vue recule en continu).
+  points: [400, 100],
 };
+
+/** Points d'une bonne réponse donnée après dureeMs (temps mesuré par le
+    serveur) : baisse régulière de 400 à 100 sur la durée de la question,
+    arrondie à la dizaine. */
+function pointsZoom(dureeMs) {
+  const q = require(`${__hooks}/quiz/commun.js`);
+  const [debut, fin] = ZOOM.points;
+  const avancement = Math.min(1, Math.max(0, dureeMs / q.DUREE_MAX_QUESTION_MS));
+  return Math.round((debut - (debut - fin) * avancement) / 10) * 10;
+}
 
 function cheminGrosPlan(question, niveau) {
   return `donnees/images/zoom/${question.getString("mode")}/${question.getString("fichier")}-${niveau}.jpg`;
@@ -102,4 +113,4 @@ function nombreJouables(app) {
   return total;
 }
 
-module.exports = { ZOOM, niveauAtteint, cadresDe, cheminGrosPlan, aDesGrosPlans, preparerTirageZoom, tirerMelange, nombreJouables };
+module.exports = { ZOOM, pointsZoom, niveauAtteint, cadresDe, cheminGrosPlan, aDesGrosPlans, preparerTirageZoom, tirerMelange, nombreJouables };
