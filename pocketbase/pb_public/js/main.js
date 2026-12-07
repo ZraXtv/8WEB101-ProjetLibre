@@ -3610,6 +3610,113 @@ function jouerSonSupra() {
   return () => couper();
 }
 
+/* ---- Turbo qui se charge pendant que l'aiguille monte ----
+   Entre le début du survol et l'arrivée de la voiture, l'aiguille du
+   compteur monte pendant 4,4 s sans un bruit. Le turbo se charge pendant
+   ce temps : un sifflement de plus en plus aigu et un souffle d'air, qui
+   suivent la courbe de l'aiguille (elle accélère de plus en plus, comme le
+   turbo qui prend de la pression). */
+const CHARGE_TURBO = {
+  // Mêmes valeurs que la transition CSS de l'aiguille (.logo.regime-monte).
+  dureeS: 4.4,
+  courbe: [0.55, 0, 0.9, 0.6],
+  sifflement: [900, 4200],   // Hz, du début à la fin de la charge
+  souffle: [500, 3400],      // Hz, bande du souffle d'air
+  regime: [38, 105],         // Hz, grondement du moteur (ralenti → haut régime)
+};
+
+/** Courbe de Bézier CSS (x1, y1, x2, y2) échantillonnée en n points : pour
+    chaque instant (x de 0 à 1), l'avancement y. Même calcul que le
+    navigateur pour cubic-bezier(), par dichotomie sur x. */
+function echantillonnerBezier([x1, y1, x2, y2], n) {
+  const coord = (a, b, u) => 3 * a * u * (1 - u) ** 2 + 3 * b * u * u * (1 - u) + u ** 3;
+  return Array.from({ length: n }, (_, i) => {
+    const x = i / (n - 1);
+    let bas = 0, haut = 1;
+    for (let k = 0; k < 30; k++) {
+      const milieu = (bas + haut) / 2;
+      if (coord(x1, x2, milieu) < x) bas = milieu; else haut = milieu;
+    }
+    return coord(y1, y2, (bas + haut) / 2);
+  });
+}
+
+/** Valeur qui suit la courbe de l'aiguille entre debut et fin, de t0 à
+    t0 + dureeS. */
+function suivreAiguille(parametre, debut, fin, t0, dureeS) {
+  const courbe = echantillonnerBezier(CHARGE_TURBO.courbe, 64).map((y) => debut + (fin - debut) * y);
+  parametre.setValueAtTime(debut, t0);
+  parametre.setValueCurveAtTime(Float32Array.from(courbe), t0, dureeS);
+}
+
+/** Joue la charge du turbo sur « sortie », de t0 à t0 + dureeS. */
+function jouerChargeTurbo(contexte, t0, sortie, dureeS = CHARGE_TURBO.dureeS) {
+  const { sifflement, souffle } = CHARGE_TURBO;
+  const extinction = contexte.createGain();
+  extinction.connect(sortie);
+  sortie = extinction;
+
+  // Sifflement : un son pur qui monte, discret, avec un léger vibrato (les
+  // aubes de la turbine ne tournent jamais parfaitement rond).
+  const son = contexte.createOscillator();
+  son.type = "sine";
+  suivreAiguille(son.frequency, sifflement[0], sifflement[1], t0, dureeS);
+  const vibrato = contexte.createOscillator();
+  vibrato.frequency.value = 7;
+  const ampleurVibrato = contexte.createGain();
+  ampleurVibrato.gain.value = 12;
+  vibrato.connect(ampleurVibrato).connect(son.frequency);
+  const volumeSon = contexte.createGain();
+  suivreAiguille(volumeSon.gain, 0.0001, 0.045, t0, dureeS);
+  son.connect(volumeSon).connect(sortie);
+
+  // Souffle : du bruit blanc dans une bande étroite qui monte aussi, de plus
+  // en plus fort (l'air aspiré par le turbo).
+  const air = bruitBlanc(contexte, dureeS + 0.4);
+  const bande = contexte.createBiquadFilter();
+  bande.type = "bandpass";
+  bande.Q.value = 9;
+  suivreAiguille(bande.frequency, souffle[0], souffle[1], t0, dureeS);
+  const volumeAir = contexte.createGain();
+  suivreAiguille(volumeAir.gain, 0.0001, 0.11, t0, dureeS);
+  air.connect(bande).connect(volumeAir).connect(sortie);
+
+  // Moteur : un grondement grave qui prend des tours avec l'aiguille.
+  const moteur = contexte.createOscillator();
+  moteur.type = "sawtooth";
+  suivreAiguille(moteur.frequency, CHARGE_TURBO.regime[0], CHARGE_TURBO.regime[1], t0, dureeS);
+  const etouffe = contexte.createBiquadFilter();
+  etouffe.type = "lowpass";
+  etouffe.Q.value = 2;
+  suivreAiguille(etouffe.frequency, 220, 900, t0, dureeS);
+  const volumeMoteur = contexte.createGain();
+  suivreAiguille(volumeMoteur.gain, 0.02, 0.09, t0, dureeS);
+  moteur.connect(etouffe).connect(volumeMoteur).connect(sortie);
+
+  // À l'arrivée de la voiture, la charge s'efface en 0,2 s sous le son du
+  // passage, au lieu de s'arrêter net (clic).
+  const fin = t0 + dureeS;
+  // Le fondu passe par son propre volume : posé sur les volumes qui suivent
+  // déjà l'aiguille, le navigateur le refuse (il chevauche leur courbe).
+  extinction.gain.setTargetAtTime(0, fin, 0.06);
+  for (const source of [son, vibrato, air, moteur]) {
+    source.start(t0);
+    source.stop(fin + 0.4);
+  }
+}
+
+/** Lance la charge du turbo, si le son est permis et déverrouillé. La
+    fonction renvoyée l'éteint en fondu (souris qui quitte le logo). */
+function chargerTurbo() {
+  if (sonCoupe()) return () => {};
+  const contexte = contexteAudioPret();
+  if (!contexte) return () => {};
+  const sortieGenerale = contexte.createGain();
+  sortieGenerale.connect(contexte.destination);
+  jouerChargeTurbo(contexte, contexte.currentTime + 0.02, sortieGenerale);
+  return () => fondreAuSilence(contexte, sortieGenerale);
+}
+
 /** Fondu vers le silence en ~0,6 s, puis le passage est débranché : les
     sons programmés pour plus tard ne s'entendent plus. */
 function fondreAuSilence(contexte, sortieGenerale) {
@@ -3710,11 +3817,16 @@ function initLogoEnFeu() {
   let allumage = null;
   let arreterVoiture = () => {};
   let arreterSon = () => {};
+  let arreterTurbo = () => {};
   let arreterDetonations = () => {};
 
   logo.addEventListener("pointerenter", (evenement) => {
     if (evenement.pointerType !== "mouse") return;
-    montee = setTimeout(() => logo.classList.add("regime-monte"), EASTER_EGG.attenteMs);
+    montee = setTimeout(() => {
+      logo.classList.add("regime-monte");
+      // Le turbo se charge pendant que l'aiguille monte.
+      arreterTurbo = chargerTurbo();
+    }, EASTER_EGG.attenteMs);
     allumage = setTimeout(() => {
       logo.classList.add("rupteur");
       programmerBraises(creerFlammes(entete));
@@ -3733,8 +3845,10 @@ function initLogoEnFeu() {
     arreterVoiture();
     // Le son s'éteint en fondu au lieu de continuer jusqu'au bout.
     arreterSon();
+    arreterTurbo();
     arreterDetonations();
     arreterSon = () => {};
+    arreterTurbo = () => {};
     arreterDetonations = () => {};
   });
 }
