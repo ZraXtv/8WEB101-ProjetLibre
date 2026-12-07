@@ -3143,6 +3143,7 @@ function deverrouillerAudio() {
   if (audioFeu.contexte.state === "suspended") audioFeu.contexte.resume().catch(() => {});
   chargerFichierSupra(audioFeu.contexte);
   chargerCoupsDeFeu(audioFeu.contexte);
+  chargerFichierTurbo(audioFeu.contexte);
   preparerMoteurSupra();
 }
 
@@ -3705,6 +3706,35 @@ function jouerChargeTurbo(contexte, t0, sortie, dureeS = CHARGE_TURBO.dureeS) {
   }
 }
 
+/* Vrai turbo : fin de montée en régime d'une Peugeot 406 Turbo, puis le
+   « pschitt » de sa dump valve (nick7100, CC BY 3.0, voir le README). Le
+   fichier dure 2,7 s : il démarre en fin de montée de l'aiguille, pour que
+   le « pschitt » tombe pile à l'arrivée de la voiture. */
+const FICHIER_TURBO = {
+  chemin: "assets/sons/turbo.mp3",
+  pschittS: 1.68, // instant du « pschitt » dans le fichier
+};
+
+/** Décode le fichier une fois (audioFeu.turbo) ; null s'il manque ou si le
+    navigateur ne le lit pas : la charge synthétisée prend alors le relais. */
+function chargerFichierTurbo(contexte) {
+  if (audioFeu.chargementTurbo) return;
+  audioFeu.chargementTurbo = fetch(FICHIER_TURBO.chemin, { cache: "force-cache" })
+    .then((reponse) => (reponse.ok ? reponse.arrayBuffer() : null))
+    .then((donnees) => (donnees ? contexte.decodeAudioData(donnees) : null))
+    .then((tampon) => { audioFeu.turbo = tampon; })
+    .catch(() => { audioFeu.turbo = null; });
+}
+
+/** Joue le vrai turbo : t0 est le début de la montée de l'aiguille. */
+function jouerFichierTurbo(contexte, tampon, t0, sortie) {
+  const arrivee = (EASTER_EGG.allumageMs - EASTER_EGG.attenteMs) / 1000;
+  const source = contexte.createBufferSource();
+  source.buffer = tampon;
+  source.connect(sortie);
+  source.start(t0 + Math.max(0, arrivee - FICHIER_TURBO.pschittS));
+}
+
 /** Lance la charge du turbo, si le son est permis et déverrouillé. La
     fonction renvoyée l'éteint en fondu (souris qui quitte le logo). */
 function chargerTurbo() {
@@ -3713,7 +3743,9 @@ function chargerTurbo() {
   if (!contexte) return () => {};
   const sortieGenerale = contexte.createGain();
   sortieGenerale.connect(contexte.destination);
-  jouerChargeTurbo(contexte, contexte.currentTime + 0.02, sortieGenerale);
+  const t0 = contexte.currentTime + 0.02;
+  if (audioFeu.turbo) jouerFichierTurbo(contexte, audioFeu.turbo, t0, sortieGenerale);
+  else jouerChargeTurbo(contexte, t0, sortieGenerale);
   return () => fondreAuSilence(contexte, sortieGenerale);
 }
 
