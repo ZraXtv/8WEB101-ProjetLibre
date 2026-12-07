@@ -924,23 +924,34 @@ main {
 .indicateur-zoom-reperes { display: inline-flex; gap: 3px; }
 .repere-zoom { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, 0.3); }
 .repere-zoom.atteint { background: #fff; }
-/* Vue carrée : l'image y recule en continu (transform animé par main.js). */
+/* Zoom : la vue occupe tout le cadre, et l'image y est placée au pixel près
+   par main.js (left, top, width, height) pour le recul continu. Sélecteurs
+   plus précis que ceux de l'image des autres épreuves
+   (.disposition-jeu .cadre-image img), qui ne doivent pas s'appliquer ici. */
+.cadre-image.cadre-zoom { padding: 0; overflow: hidden; }
 .zoom-vue {
-  height: 100%;
-  aspect-ratio: 1;
-  max-width: 100%;
+  position: absolute;
+  inset: 0;
   overflow: hidden;
-  border-radius: var(--r-sm);
+  border-radius: inherit;
   background: #fff;
 }
-.cadre-zoom .zoom-image {
-  width: 100%;
-  height: 100%;
+.cadre-image.cadre-zoom .zoom-image {
+  position: absolute;
+  inset: auto;
   max-width: none;
   max-height: none;
-  object-fit: contain;
-  will-change: transform;
+  object-fit: fill;
 }
+/* Image affichée entière dans la vue : après la réponse (exactement comme
+   à la fin du recul), ou sans cadrages. */
+.cadre-image.cadre-zoom .zoom-vue.sans-cadrages .zoom-image {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.indicateur-zoom { z-index: 1; }
 
 /* L'énoncé reçoit le focus à chaque question (lecteurs d'écran) : pas de
    cadre de focus, ce n'est pas un élément sur lequel on agit. */

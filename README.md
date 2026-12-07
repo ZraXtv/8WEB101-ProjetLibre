@@ -202,19 +202,27 @@ continu** pendant 20 secondes jusqu'à l'image entière. Une bonne réponse
 rapporte **400 points tout au début**, puis de moins en moins jusqu'à 100 :
 il faut choisir entre répondre tôt et attendre de mieux voir.
 
-- Les questions mélangent logos, pièces et modèles faciles (415 images),
+- Les questions mélangent logos, pièces et modèles faciles (381 images),
   à tour de rôle ; les mauvaises réponses viennent de la même épreuve.
-- `outils/decouper_zoom.py` prépare, dans `donnees/images/zoom/<épreuve>/`,
-  trois gros plans emboîtés (28, 48 et 72 % de l'image) centrés sur la zone
-  la plus riche en détails, et `cadres.json`, la position de chaque cadrage
-  (plus un départ à 18 %).
+- `outils/sources_hd.py` récupère sur Wikimedia Commons une version en
+  haute définition de chaque image (1280 px ; rendu des SVG pour les logos,
+  recadré comme le logo du jeu par comparaison d'images), gardée hors du
+  dépôt dans `outils/.cache/`. Les photos floutées à la main (badge qui
+  donnait la réponse) gardent l'image du jeu.
+- `outils/decouper_zoom.py` en tire, dans `donnees/images/zoom/<épreuve>/`,
+  trois gros plans emboîtés centrés sur la zone la plus riche en détails, et
+  `cadres.json`, la position de chaque cadrage. Le départ montre 30 % de
+  l'image (plus si l'image est petite, pour rester net) ; les niveaux
+  s'espacent régulièrement jusqu'à l'image entière. Une image trop petite
+  pour un vrai zoom n'est pas jouable en Zoom.
 - Anti-triche : le serveur ne sert chaque image (gros plans, puis image
   entière) qu'au début de son palier de 5 secondes (403 avant), et calcule
   les points à partir du temps qu'il a mesuré lui-même.
-- Recul continu : la page place chaque nouvelle image pour qu'elle montre
-  exactement ce que montrait la vue juste avant, puis l'anime jusqu'à son
-  propre cadrage ; le passage d'une image à l'autre ne se voit pas. Sans
-  mouvement si le système demande de réduire les animations.
+- Recul continu : la vue remplit tout le cadre, quelles que soient ses
+  proportions (ordinateur ou mobile). La page calcule à chaque image la
+  partie de l'image entière à montrer, toujours comprise dans le gros plan
+  reçu : pas de vide, pas de saut d'une image à la suivante. Sans mouvement
+  si le système demande de réduire les animations.
 - Tests : `tests/zoom.test.mjs`.
 
 ### Tests automatisés
