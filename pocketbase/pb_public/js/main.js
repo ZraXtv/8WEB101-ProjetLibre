@@ -3622,6 +3622,7 @@ const CHARGE_TURBO = {
   courbe: [0.55, 0, 0.9, 0.6],
   sifflement: [900, 4200],   // Hz, du début à la fin de la charge
   souffle: [500, 3400],      // Hz, bande du souffle d'air
+  regime: [38, 105],         // Hz, grondement du moteur (ralenti → haut régime)
 };
 
 /** Courbe de Bézier CSS (x1, y1, x2, y2) échantillonnée en n points : pour
@@ -3668,7 +3669,7 @@ function jouerChargeTurbo(contexte, t0, sortie, dureeS = CHARGE_TURBO.dureeS) {
 
   // Souffle : du bruit blanc dans une bande étroite qui monte aussi, de plus
   // en plus fort (l'air aspiré par le turbo).
-  const air = bruitBlanc(contexte, dureeS + 0.1);
+  const air = bruitBlanc(contexte, dureeS + 0.4);
   const bande = contexte.createBiquadFilter();
   bande.type = "bandpass";
   bande.Q.value = 9;
@@ -3677,9 +3678,25 @@ function jouerChargeTurbo(contexte, t0, sortie, dureeS = CHARGE_TURBO.dureeS) {
   suivreAiguille(volumeAir.gain, 0.0001, 0.11, t0, dureeS);
   air.connect(bande).connect(volumeAir).connect(sortie);
 
-  for (const source of [son, vibrato, air]) {
+  // Moteur : un grondement grave qui prend des tours avec l'aiguille.
+  const moteur = contexte.createOscillator();
+  moteur.type = "sawtooth";
+  suivreAiguille(moteur.frequency, CHARGE_TURBO.regime[0], CHARGE_TURBO.regime[1], t0, dureeS);
+  const etouffe = contexte.createBiquadFilter();
+  etouffe.type = "lowpass";
+  etouffe.Q.value = 2;
+  suivreAiguille(etouffe.frequency, 220, 900, t0, dureeS);
+  const volumeMoteur = contexte.createGain();
+  suivreAiguille(volumeMoteur.gain, 0.02, 0.09, t0, dureeS);
+  moteur.connect(etouffe).connect(volumeMoteur).connect(sortie);
+
+  // À l'arrivée de la voiture, la charge s'efface en 0,2 s sous le son du
+  // passage, au lieu de s'arrêter net (clic).
+  const fin = t0 + dureeS;
+  for (const volume of [volumeSon, volumeAir, volumeMoteur]) volume.gain.setTargetAtTime(0, fin, 0.06);
+  for (const source of [son, vibrato, air, moteur]) {
     source.start(t0);
-    source.stop(t0 + dureeS + 0.05);
+    source.stop(fin + 0.4);
   }
 }
 
