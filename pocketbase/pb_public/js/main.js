@@ -424,6 +424,25 @@ function construireChrono(limiteMs, quandEcoule) {
   return bloc;
 }
 
+/* Annonce pour les lecteurs d'écran, dans une zone invisible créée une fois
+   par page. Après un clic sur une réponse, le focus part sur « Question
+   suivante » : sans cette annonce, le joueur aveugle n'entendait ni « Bonne
+   réponse » ni la correction. */
+function annoncer(texte) {
+  let zone = document.getElementById("annonce-lecteur");
+  if (!zone) {
+    zone = el("div", "visuellement-cache");
+    zone.id = "annonce-lecteur";
+    zone.setAttribute("role", "status");
+    zone.setAttribute("aria-live", "polite");
+    document.body.appendChild(zone);
+  }
+  // Vider puis remplir au tour suivant : un même texte deux fois de suite
+  // (« Bonne réponse ! ») est ainsi annoncé à nouveau.
+  zone.textContent = "";
+  setTimeout(() => { zone.textContent = texte; }, 50);
+}
+
 /* Bonne ou mauvaise réponse : la couleur seule (vert, rouge) ne suffit pas
    à une personne daltonienne. Une marque ✓ / ✗ s'ajoute au bouton, et un
    texte masqué le dit aux lecteurs d'écran. */
@@ -571,6 +590,9 @@ async function repondre(choix, zonePropositions, carte) {
   let message = "Bonne réponse !";
   if (resultat.tempsEcoule) message = `Temps écoulé — c'était ${resultat.bonneReponse}`;
   else if (!resultat.correcte) message = `Raté — c'était ${resultat.bonneReponse}`;
+  annoncer(resultat.correcte && !MODES[partie.mode]?.sansPoints
+    ? `Bonne réponse ! Plus ${resultat.points} points.`
+    : message.replace(" — ", ", "));
 
   const retour = el("div", "retour-reponse");
   const texte = el("span", `retour-texte ${resultat.correcte ? "gagne" : "perdu"}`, message);
@@ -944,6 +966,7 @@ async function repondreEntrainement(choix, zonePropositions, carte) {
     else if (bouton.dataset.choix === choix) marquerProposition(bouton, "incorrecte");
   });
 
+  annoncer(resultat.correcte ? "Bonne réponse !" : `Raté, c'était ${resultat.bonneReponse}`);
   const retour = el("div", "retour-reponse");
   retour.appendChild(el("span", `retour-texte ${resultat.correcte ? "gagne" : "perdu"}`,
     resultat.correcte ? "Bonne réponse !" : `Raté — c'était ${resultat.bonneReponse}`));
