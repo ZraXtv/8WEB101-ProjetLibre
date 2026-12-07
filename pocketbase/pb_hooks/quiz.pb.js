@@ -319,6 +319,25 @@ routerAdd("GET", "/api/quiz/parties/{id}/image", (e) => {
   // Terminologie : question sans image.
   if (!question.getString("image")) return e.json(404, { erreur: "Aucune image à afficher." });
   e.response.header().set("Cache-Control", "no-store, private");
+  // Zoom : le niveau demandé (?niveau=1 à 4), seulement s'il est déjà
+  // dévoilé. Le serveur en juge d'après l'heure d'envoi de la question :
+  // demander le niveau 4 dès la première seconde est refusé. Le niveau 4 est
+  // l'image entière, servie plus bas comme pour les autres épreuves.
+  if (partie.getString("mode") === "zoom") {
+    const zoom = require(`${__hooks}/quiz/zoom.js`);
+    const demande = Number(e.request.url.query().get("niveau")) || 1;
+    if (demande < 1 || demande > zoom.ZOOM.niveaux) return e.json(400, { erreur: "Niveau inconnu." });
+    if (demande > zoom.niveauAtteint(partie)) return e.json(403, { erreur: "Ce niveau n'est pas encore dévoilé." });
+    if (demande < zoom.ZOOM.niveaux) {
+      let octets;
+      try {
+        octets = $os.readFile(zoom.cheminGrosPlan(question, demande));
+      } catch (_) {
+        return e.json(404, { erreur: "Gros plan introuvable." });
+      }
+      return e.blob(200, "image/jpeg", octets);
+    }
+  }
   // Impossible : seulement le quart tiré au sort (préparé par
   // outils/decouper_quarts.py), jamais la photo entière avant la réponse.
   if (impossible) {

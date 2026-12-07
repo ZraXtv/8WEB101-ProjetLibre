@@ -32,6 +32,14 @@ function aDesGrosPlans(question) {
   }
 }
 
+/** Niveau dévoilé à cet instant (1 à 4) pour la question en cours, d'après
+    l'heure à laquelle le serveur l'a envoyée ; 0 si elle n'est pas lancée. */
+function niveauAtteint(partie) {
+  const debut = partie.getFloat("debut_question");
+  if (!debut) return 0;
+  return Math.min(ZOOM.niveaux, 1 + Math.floor((Date.now() - debut) / ZOOM.paliersMs));
+}
+
 /* Comme preparerTirage (commun.js), pour les trois épreuves à la fois : la
    difficulté de chaque question selon la région du joueur, les questions
    jouables (avec gros plans) et leurs mauvaises réponses, tirées dans leur
@@ -78,4 +86,4 @@ function nombreJouables(app) {
   return total;
 }
 
-module.exports = { ZOOM, cheminGrosPlan, aDesGrosPlans, preparerTirageZoom, tirerMelange, nombreJouables };
+module.exports = { ZOOM, niveauAtteint, cheminGrosPlan, aDesGrosPlans, preparerTirageZoom, tirerMelange, nombreJouables };
