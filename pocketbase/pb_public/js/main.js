@@ -424,6 +424,16 @@ function construireChrono(limiteMs, quandEcoule) {
   return bloc;
 }
 
+/* Nouvelle question : le focus va sur l'énoncé. Sans cela, il retombait
+   en haut de la page (le bouton cliqué a disparu) et un lecteur d'écran ne
+   lisait pas la question. Les raccourcis 1 à 4 marchent toujours. */
+function placerFocusEnonce(carte) {
+  const enonce = carte.querySelector(".enonce");
+  if (!enonce) return;
+  enonce.tabIndex = -1;
+  enonce.focus({ preventScroll: true });
+}
+
 /* Annonce pour les lecteurs d'écran, dans une zone invisible créée une fois
    par page. Après un clic sur une réponse, le focus part sur « Question
    suivante » : sans cette annonce, le joueur aveugle n'entendait ni « Bonne
@@ -501,7 +511,10 @@ function afficherQuestion(question) {
   // Sur ordinateur (flexbox) : chrono et question en haut, l'image à gauche,
   // les réponses et le retour à droite. Sur mobile, tout s'empile.
   const carte = el("div", "carte-question disposition-jeu");
-  carte.appendChild(el("p", "enonce", question.question));
+  const enonce = el("p", "enonce");
+  enonce.append(el("span", "visuellement-cache", `Question ${question.position + 1} sur ${question.total}. `),
+    question.question);
+  carte.appendChild(enonce);
   if (question.indice) carte.appendChild(el("p", "indice-question", `Indice : ${question.indice}`));
 
   const corps = el("div", "corps-jeu");
@@ -547,6 +560,7 @@ function afficherQuestion(question) {
   // La page a pu défiler pendant la correction : on remonte, sinon le chrono
   // de la nouvelle question reste hors de vue.
   window.scrollTo({ top: 0 });
+  placerFocusEnonce(carte);
 }
 
 async function repondre(choix, zonePropositions, carte) {
@@ -926,6 +940,7 @@ function afficherQuestionEntrainement(question) {
   carte.dataset.credit = JSON.stringify(question.credit || {});
 
   zone.replaceChildren(barre, carte);
+  placerFocusEnonce(carte);
   if (entrainement.rappel) {
     zone.insertBefore(construireRappelSeance(entrainement.rappel), barre);
     entrainement.rappel = null;

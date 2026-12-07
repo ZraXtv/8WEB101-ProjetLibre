@@ -834,6 +834,10 @@ main {
   margin-bottom: 1rem;
 }
 
+/* L'énoncé reçoit le focus à chaque question (lecteurs d'écran) : pas de
+   cadre de focus, ce n'est pas un élément sur lequel on agit. */
+.enonce:focus { outline: none; }
+
 .indice-question {
   margin: -0.5rem auto 1rem;
   width: fit-content;
