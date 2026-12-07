@@ -399,6 +399,7 @@ function arreterChrono() {
 function construireChrono(limiteMs, quandEcoule) {
   const bloc = el("div", "chrono");
   bloc.setAttribute("role", "timer");
+  bloc.setAttribute("aria-label", "Temps restant");
   const texte = el("span", "chrono-texte");
   const jauge = el("div", "chrono-jauge");
   const remplissage = el("div", "chrono-remplissage");
@@ -406,8 +407,15 @@ function construireChrono(limiteMs, quandEcoule) {
   bloc.append(texte, jauge);
 
   const depart = performance.now();
+  // Le chrono se met à jour dix fois par seconde : le faire lire en continu
+  // serait inaudible. Une seule annonce, à cinq secondes de la fin.
+  let alerteDonnee = false;
   const rafraichir = () => {
     const restant = Math.max(0, limiteMs - (performance.now() - depart));
+    if (!alerteDonnee && restant > 0 && restant <= 5000) {
+      alerteDonnee = true;
+      annoncer("Plus que 5 secondes.");
+    }
     const fraction = restant / limiteMs;
     texte.textContent = `${Math.ceil(restant / 1000)} s`;
     remplissage.style.width = `${fraction * 100}%`;
