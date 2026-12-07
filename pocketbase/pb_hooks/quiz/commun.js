@@ -273,11 +273,19 @@ function questionPublique(question, qp, partie) {
     // lancées avant l'ajout des régions n'en ont pas.
     difficulte: qp.getInt("difficulte") || question.getInt("difficulte"),
     tempsLimiteMs: DUREE_MAX_QUESTION_MS,
-    credit: {
-      licence: question.getString("licence"),
-      auteur: question.getString("auteur"),
-      source: question.getString("source"),
-    },
+    // Pas de crédit ici : l'auteur d'un logo est souvent la marque elle-même
+    // (« Koenigsegg Automotive AB ») et le lien contient le nom du fichier.
+    // Il part avec la correction (creditDe).
+  };
+}
+
+/** Auteur, licence et source de l'image, à n'envoyer qu'avec la correction :
+    ils donnent souvent la réponse. */
+function creditDe(question) {
+  return {
+    licence: question.getString("licence"),
+    auteur: question.getString("auteur"),
+    source: question.getString("source"),
   };
 }
 
@@ -320,7 +328,7 @@ module.exports = {
   MODES, DIFFICULTES, CONFUSIONS, NB_QUESTIONS, NB_PROPOSITIONS, POINTS_BASE, BONUS_RAPIDITE_MAX,
   DUREE_MAX_QUESTION_MS, TOLERANCE_RESEAU_MS, PALIERS_BADGES,
   palierAtteint, prochainPalier, bonnesParMarque,
-  erreur, joueur, estAdmin, melanger, infosDe, anatomieDe, lienRevision, leurresDe, leurresParInitiale,
+  erreur, joueur, estAdmin, melanger, infosDe, creditDe, anatomieDe, lienRevision, leurresDe, leurresParInitiale,
   preparerTirage, propositionsDe, questionPublique,
   partieDe,
   questionCourante, lignes,

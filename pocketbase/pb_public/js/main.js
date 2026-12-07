@@ -574,9 +574,6 @@ function afficherQuestion(question) {
     carte.firstChild,
   );
 
-  // Le crédit est gardé de côté : le nom de l'auteur est souvent celui de la
-  // marque, l'afficher avant la réponse donnerait la solution.
-  carte.dataset.credit = JSON.stringify(question.credit || {});
 
   zone.replaceChildren(barre, jauge, carte);
   // La page a pu défiler pendant la correction : on remonte, sinon le chrono
@@ -715,13 +712,9 @@ function ajouterSuiteReponse(zoneRetour, resultat, carte) {
     zoneRetour.appendChild(astuce);
   }
 
-  // Le crédit n'apparaît qu'une fois la réponse donnée : le nom de l'auteur
-  // est souvent celui de la marque.
-  let credit = null;
-  try {
-    credit = JSON.parse(carte.dataset.credit || "{}");
-  } catch { credit = null; }
-  const blocCredit = construireCredit(credit);
+  // Le crédit n'arrive qu'avec la correction : le nom de l'auteur est
+  // souvent celui de la marque.
+  const blocCredit = construireCredit(resultat.credit);
   if (blocCredit) zoneRetour.appendChild(blocCredit);
 }
 
@@ -959,7 +952,6 @@ function afficherQuestionEntrainement(question) {
 
   corps.appendChild(colonne);
   carte.appendChild(corps);
-  carte.dataset.credit = JSON.stringify(question.credit || {});
 
   zone.replaceChildren(barre, carte);
   placerFocusEnonce(carte);

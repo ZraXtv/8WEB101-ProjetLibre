@@ -244,11 +244,8 @@ function questionPublique(app, etat) {
     difficulte: etat.getInt("difficulte"),
     aRevoir: etat.getBool("a_revoir"),
     numeroSeance: etat.getInt("seance_bonnes") + etat.getInt("seance_ratees") + 1,
-    credit: {
-      licence: question.getString("licence"),
-      auteur: question.getString("auteur"),
-      source: question.getString("source"),
-    },
+    // Crédit envoyé avec la correction seulement (il donne souvent la
+    // réponse) : voir creditDe dans commun.js.
   };
 }
 

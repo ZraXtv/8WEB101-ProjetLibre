@@ -128,6 +128,7 @@ routerAdd("POST", "/api/quiz/entrainement/reponse", (e) => {
       // (« À quoi ça sert » pour une pièce, « Le saviez-vous » pour un terme).
       modeQuestion: question.getString("mode"),
       explication: question.getString("explication") || null,
+      credit: q.creditDe(question),
       infos: q.infosDe(question),
       astuce: question.getString("astuce") || null,
       seance: ent.seanceDe(tx, etat),
