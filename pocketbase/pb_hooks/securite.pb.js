@@ -68,6 +68,22 @@ onBootstrap((e) => {
   e.app.save(reglages);
 });
 
+/* Tableau de bord (/_/) réservé à certaines adresses IP : PB_SUPERUSER_IPS
+   dans .env, adresses ou plages séparées par des virgules (par exemple
+   « 127.0.0.1,192.168.1.0/24 »). Le tableau de bord donne accès à toute la
+   base ; en ligne, seul le mot de passe le protégeait. Vide par défaut :
+   aucune restriction. Avec un proxy, régler aussi PB_PROXY_IP_HEADER, sans
+   quoi seule l'adresse du proxy serait vue. */
+onBootstrap((e) => {
+  e.next();
+  const adresses = String($os.getenv("PB_SUPERUSER_IPS") || "")
+    .split(",").map((a) => a.trim()).filter(Boolean);
+  const reglages = e.app.settings();
+  if (reglages.superuserIPs.join(",") === adresses.join(",")) return;
+  reglages.superuserIPs = adresses;
+  e.app.save(reglages);
+});
+
 routerUse((e) => {
   const chemin = e.request.url.path;
   const h = e.response.header();
