@@ -3652,6 +3652,9 @@ function suivreAiguille(parametre, debut, fin, t0, dureeS) {
 /** Joue la charge du turbo sur « sortie », de t0 à t0 + dureeS. */
 function jouerChargeTurbo(contexte, t0, sortie, dureeS = CHARGE_TURBO.dureeS) {
   const { sifflement, souffle } = CHARGE_TURBO;
+  const extinction = contexte.createGain();
+  extinction.connect(sortie);
+  sortie = extinction;
 
   // Sifflement : un son pur qui monte, discret, avec un léger vibrato (les
   // aubes de la turbine ne tournent jamais parfaitement rond).
@@ -3693,9 +3696,9 @@ function jouerChargeTurbo(contexte, t0, sortie, dureeS = CHARGE_TURBO.dureeS) {
   // À l'arrivée de la voiture, la charge s'efface en 0,2 s sous le son du
   // passage, au lieu de s'arrêter net (clic).
   const fin = t0 + dureeS;
-  // (Le fondu commence juste après la courbe : à l'instant exact, le
-  // navigateur refuse, les deux se chevauchent.)
-  for (const volume of [volumeSon, volumeAir, volumeMoteur]) volume.gain.setTargetAtTime(0, fin + 0.005, 0.06);
+  // Le fondu passe par son propre volume : posé sur les volumes qui suivent
+  // déjà l'aiguille, le navigateur le refuse (il chevauche leur courbe).
+  extinction.gain.setTargetAtTime(0, fin, 0.06);
   for (const source of [son, vibrato, air, moteur]) {
     source.start(t0);
     source.stop(fin + 0.4);
