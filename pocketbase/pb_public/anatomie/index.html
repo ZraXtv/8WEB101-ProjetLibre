@@ -9,6 +9,9 @@
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
 </head>
 <body>
+<!-- Tout le contenu dans une zone « main » : un lecteur d'écran s'y repère
+     comme sur les autres pages du site. Aucun style n'en dépend. -->
+<main id="contenu">
 <canvas id="scene" aria-label="Vue 3D de la voiture. Glisser pour tourner, molette pour zoomer."></canvas>
 <svg id="leader" aria-hidden="true"><path d=""/><circle r="3.5"/><circle class="halo" r="9"/></svg>
 
@@ -68,6 +71,7 @@
 <p class="credit" id="credit"></p>
 <div id="drop">Déposer le fichier .glb pour l'explorer</div>
 <div id="loader"><div class="load-box"><p id="loadText">Chargement du modèle</p><div class="load-bar"><span id="loadBar"></span></div></div></div>
+</main>
 
 <script type="module" src="app.js"></script>
 </body>
