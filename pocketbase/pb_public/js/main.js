@@ -2664,8 +2664,11 @@ function initSon() {
   const afficher = () => {
     const coupe = sonCoupe();
     bouton.textContent = coupe ? "🔇" : "🔊";
+    // Libellé fixe, état dans aria-pressed : un lecteur d'écran annonce
+    // « Couper le son, bouton enfoncé » quand le son est coupé. Changer aussi
+    // le libellé donnait des annonces contradictoires.
     bouton.setAttribute("aria-pressed", String(coupe));
-    bouton.setAttribute("aria-label", coupe ? "Remettre le son" : "Couper le son");
+    bouton.setAttribute("aria-label", "Couper le son");
     bouton.title = coupe ? "Son coupé" : "Son activé";
   };
 
