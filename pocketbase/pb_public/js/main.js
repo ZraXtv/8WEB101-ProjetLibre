@@ -1086,12 +1086,14 @@ async function chargerClassement() {
     return;
   }
 
-  const table = el("table");
+  // Sur téléphone, les colonnes « secondaires » sont masquées et leur
+  // contenu passe en petit sous le nom du joueur : le tableau tient alors
+  // dans la largeur de l'écran, sans défilement horizontal.
+  const table = el("table", "table-classement");
   const entete = el("thead");
   const ligneEntete = el("tr");
-  ["", "Joueur", "Meilleur score", "Parties", "Bonnes réponses"].forEach((titre) => {
-    ligneEntete.appendChild(el("th", null, titre));
-  });
+  [["", ""], ["Joueur", ""], ["Meilleur score", ""], ["Parties", "col-secondaire"], ["Bonnes réponses", "col-secondaire"]]
+    .forEach(([titre, classe]) => ligneEntete.appendChild(el("th", classe || null, titre)));
   entete.appendChild(ligneEntete);
   table.appendChild(entete);
 
@@ -1105,11 +1107,14 @@ async function chargerClassement() {
     const celluleJoueur = el("td", "cellule-joueur");
     const drapeau = creerDrapeau(ligne.region, regions);
     if (drapeau) celluleJoueur.appendChild(drapeau);
-    celluleJoueur.appendChild(document.createTextNode(ligne.nom));
+    celluleJoueur.appendChild(el("span", "nom-joueur", ligne.nom));
+    const parties = `${ligne.parties_jouees} partie${ligne.parties_jouees > 1 ? "s" : ""}`;
+    const bonnes = `${ligne.total_bonnes} bonne${ligne.total_bonnes > 1 ? "s" : ""} réponse${ligne.total_bonnes > 1 ? "s" : ""}`;
+    celluleJoueur.appendChild(el("span", "detail-mobile", `${parties} · ${bonnes}`));
     tr.appendChild(celluleJoueur);
-    tr.appendChild(el("td", null, `${ligne.meilleur_score} pts`));
-    tr.appendChild(el("td", null, String(ligne.parties_jouees)));
-    tr.appendChild(el("td", null, String(ligne.total_bonnes)));
+    tr.appendChild(el("td", "cellule-score", `${ligne.meilleur_score} pts`));
+    tr.appendChild(el("td", "col-secondaire", String(ligne.parties_jouees)));
+    tr.appendChild(el("td", "col-secondaire", String(ligne.total_bonnes)));
     corps.appendChild(tr);
   });
   table.appendChild(corps);
