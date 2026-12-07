@@ -192,10 +192,11 @@ function preparerTirage(app, mode, region) {
   const toutesReponses = [...new Set(actives.map((r) => r.getString("reponse")))];
   // Mauvaises réponses : d'abord les leurres choisis pour la question (modèles
   // proches), puis d'autres réponses du mode, de même initiale si possible.
-  // Pièces : mauvaises réponses de la même famille que l'indice affiché
-  // (« Synchronisation »…), sinon l'indice suffirait à éliminer les autres ;
-  // puis du même modèle 3D (pas de « Roue » pour une pièce du moteur) ; puis
-  // n'importe quelle pièce. Jamais deux réponses que la photo confond
+  // Pièces et terminologie : mauvaises réponses de la même famille que
+  // l'indice affiché (« Synchronisation », « Suralimentation »…), sinon
+  // l'indice suffirait à éliminer les autres ; puis, pour les pièces, du même
+  // modèle 3D (pas de « Roue » pour une pièce du moteur) ; puis n'importe
+  // quelle réponse de l'épreuve. Jamais deux réponses que la photo confond
   // (piston et bielle).
   const famille = (r) => r.getString("indice");
   const groupe = (r) => (anatomieDe(r) || {}).modele || "";
@@ -211,7 +212,7 @@ function preparerTirage(app, mode, region) {
   };
   const reponsesDeLaFamille = parCle(famille);
   const reponsesDuGroupe = parCle(groupe);
-  const leurresPiece = (question) => {
+  const leurresParFamille = (question) => {
     const bonne = question.getString("reponse");
     const interdites = new Set([bonne].concat(CONFUSIONS[bonne] || []));
     const choisies = [];
@@ -229,7 +230,7 @@ function preparerTirage(app, mode, region) {
     return choisies;
   };
   const leurresDeQuestion = (question) => {
-    if (mode === "piece") return leurresPiece(question);
+    if (mode === "piece" || mode === "terminologie") return leurresParFamille(question);
     const bonne = question.getString("reponse");
     const propres = melanger(leurresDe(question).filter((r) => r !== bonne));
     const autres = leurresParInitiale(mode, bonne, toutesReponses)
