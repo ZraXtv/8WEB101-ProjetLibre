@@ -220,6 +220,21 @@ node --test "tests/*.test.mjs"
 `pb_data/data.db`, lue sans être modifiée pour connaître les bonnes
 réponses) permettent de viser un autre serveur.
 
+| Fichier | Ce qui est vérifié |
+|---|---|
+| `securite.test.mjs` | pas de réponse ni de crédit dans la question, pas de rôle admin, pas d'accès au compte d'un autre, collections fermées, pas de réponse dans la partie d'un autre, pas d'injection SQL |
+| `zoom.test.mjs` | mélange des épreuves, niveaux refusés avant leur palier, barème 400 / 300 |
+| `terminologie.test.mjs` | familles sans mot commun avec une réponse, 0 point, explication, propositions de la même famille |
+| `pieces.test.mjs` | piston et bielle jamais ensemble, lien de révision après la réponse |
+| `classement.test.mjs` | ligne « moi », position hors top 50 |
+| `compte.test.mjs` | pseudonyme, mot de passe (ancien exigé, règles), suppression en cascade |
+
+26 tests, une douzaine de secondes. Chaque fichier crée au plus deux comptes
+de test (adresses en `.test`) : la limite de 10 inscriptions par quart
+d'heure vaut aussi pour eux, donc relancer la suite plusieurs fois de suite
+peut demander d'attendre ou de redémarrer le serveur. À lancer sur une base
+de développement, pas en production.
+
 ### L'épreuve Terminologie
 
 Une définition s'affiche à la place de l'image, et il faut retrouver le
