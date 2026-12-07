@@ -1509,6 +1509,16 @@ tbody tr:hover { background: var(--surface-2); }
 .cellule-joueur { white-space: nowrap; }
 
 .carte-region { margin-bottom: 2rem; max-width: 520px; }
+
+/* Profil : section « Mon compte ». */
+.section-compte { margin: 2.5rem 0 3rem; }
+.grille-compte {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+.grille-compte h3 { margin: 0; font-size: 1.05rem; }
 .carte-region h2 { margin: 0; }
 
 /* Courbe de progression : une couleur et une forme de point par épreuve

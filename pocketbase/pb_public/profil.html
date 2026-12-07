@@ -100,6 +100,22 @@
 
       <h2>Parties récentes</h2>
       <div id="parties-recentes"></div>
+
+      <section class="section-compte" aria-labelledby="titre-compte">
+        <h2 id="titre-compte">Mon compte</h2>
+        <div class="grille-compte">
+          <section class="carte" aria-labelledby="titre-pseudonyme">
+            <h3 id="titre-pseudonyme">Pseudonyme</h3>
+            <form id="form-pseudonyme" class="formulaire">
+              <label for="nouveau-pseudonyme">Nouveau pseudonyme</label>
+              <input type="text" id="nouveau-pseudonyme" name="nom" required
+                     minlength="1" maxlength="40" autocomplete="nickname">
+              <p class="note">C'est le nom affiché dans le classement.</p>
+              <button type="submit">Changer de pseudonyme</button>
+            </form>
+          </section>
+        </div>
+      </section>
     </div>
   </main>
 

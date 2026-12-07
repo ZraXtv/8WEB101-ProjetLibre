@@ -1165,6 +1165,7 @@ async function initProfil(utilisateur) {
 
   document.getElementById("titre-profil").textContent = `Profil de ${utilisateur.nom}`;
   initFormulaireRegion(utilisateur);
+  initFormulairePseudonyme(utilisateur);
   initProgression();
   initBadges();
 
@@ -1666,6 +1667,40 @@ function initFormulaireRegion(utilisateur) {
       });
       afficherDrapeauNav(misAJour.region);
       toast("Région enregistrée.", "succes");
+    } catch (erreur) {
+      toast(erreur.message, "erreur");
+    }
+    bouton.disabled = false;
+  });
+}
+
+/* Section « Mon compte » du profil. Les modifications passent par l'API
+   des comptes de PocketBase (collection users), dont les règles n'autorisent
+   un joueur qu'à modifier son propre compte, et jamais son rôle. */
+function initFormulairePseudonyme(utilisateur) {
+  const formulaire = document.getElementById("form-pseudonyme");
+  if (!formulaire) return;
+  const champ = formulaire.elements.nom;
+  champ.value = utilisateur.nom;
+
+  formulaire.addEventListener("submit", async (evenement) => {
+    evenement.preventDefault();
+    const nom = champ.value.trim();
+    if (nom === utilisateur.nom) {
+      toast("C'est déjà votre pseudonyme.");
+      return;
+    }
+    const bouton = formulaire.querySelector("button[type='submit']");
+    bouton.disabled = true;
+    try {
+      const compte = await api(`/api/collections/users/records/${utilisateur.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ name: nom }),
+      });
+      utilisateur.nom = compte.name;
+      champ.value = compte.name;
+      document.getElementById("titre-profil").textContent = `Profil de ${compte.name}`;
+      toast("Pseudonyme changé.", "succes");
     } catch (erreur) {
       toast(erreur.message, "erreur");
     }
