@@ -302,6 +302,25 @@ toutes les épreuves ou une seule ; en vue « Tous les modes », chaque
 survol, le toucher ou les flèches du clavier affichent le détail d'une
 partie. Le graphique est dessiné en SVG, sans bibliothèque.
 
+### Mon compte
+
+En bas du profil, la section « Mon compte » permet de :
+
+- **changer de pseudonyme** (celui du classement) ;
+- **changer de mot de passe** : il faut le mot de passe actuel, et les
+  règles de l'inscription s'appliquent. PocketBase déconnecte alors toutes
+  les sessions du compte ; le joueur est reconnecté aussitôt sur l'appareil
+  utilisé, les autres restent déconnectés ;
+- **supprimer son compte** : il faut taper « SUPPRIMER » et redonner son
+  mot de passe, vérifié par le serveur. Les parties, badges et données
+  d'entraînement sont effacés avec le compte (suppression en cascade).
+
+Tout passe par l'API des comptes de PocketBase
+(`/api/collections/users/records/<id>`), dont les règles n'autorisent un
+joueur qu'à modifier ou supprimer son propre compte, et jamais à changer
+son rôle. Le courriel, lui, ne se change pas depuis le site (PocketBase
+demanderait une vérification par courrier).
+
 ## Mode entraînement
 
 Sur l'accueil, le choix « Partie / Entraînement » donne accès à un
