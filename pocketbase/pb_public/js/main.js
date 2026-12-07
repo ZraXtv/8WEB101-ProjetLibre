@@ -2,6 +2,10 @@ const MODES = {
   logo: { icone: "🏷️", titre: "Les logos", texte: "Reconnaissez la marque à partir de son emblème." },
   modele: { icone: "🚙", titre: "Les modèles", texte: "Identifiez le modèle d'après une photo." },
   piece: { icone: "🔧", titre: "Les pièces", texte: "Nommez la pièce mécanique présentée." },
+  zoom: {
+    icone: "🔍", titre: "Zoom",
+    texte: "Un gros plan qui s'élargit toutes les 5 secondes : plus vous reconnaissez tôt, plus vous gagnez.",
+  },
   terminologie: {
     icone: "📖", titre: "Terminologie", sansPoints: true,
     texte: "Retrouvez le terme à partir de sa définition. Sans points : pour apprendre le vocabulaire.",
@@ -420,6 +424,80 @@ const chrono = { minuterie: null };
 function arreterChrono() {
   clearInterval(chrono.minuterie);
   chrono.minuterie = null;
+  arreterZoom();
+}
+
+/* ---- Zoom : l'image s'élargit d'un niveau à chaque palier ----
+   Le serveur ne sert un niveau qu'une fois atteint (403 avant) : la page
+   le demande à chaque palier, un peu après, et réessaie si elle est en
+   avance. L'image est téléchargée puis affichée d'un coup, sans
+   clignotement ; un second chargement serait refait, rien n'étant mis en
+   cache côté navigateur (Cache-Control: no-store, anti-triche). */
+const zoomEnCours = { minuteries: [], actif: false };
+
+function arreterZoom() {
+  zoomEnCours.actif = false;
+  zoomEnCours.minuteries.splice(0).forEach(clearTimeout);
+}
+
+function demarrerZoom(cadre, image, question) {
+  const { niveaux, paliersMs, points } = question.zoom;
+  arreterZoom();
+  zoomEnCours.actif = true;
+  cadre.classList.add("cadre-zoom");
+  cadre.dataset.image = question.image;
+
+  const indicateur = el("div", "indicateur-zoom");
+  const texte = el("span", "indicateur-zoom-texte");
+  const reperes = el("span", "indicateur-zoom-reperes");
+  reperes.setAttribute("aria-hidden", "true");
+  for (let n = 1; n <= niveaux; n++) reperes.appendChild(el("span", "repere-zoom"));
+  indicateur.append(texte, reperes);
+  cadre.appendChild(indicateur);
+
+  const afficherNiveau = (n) => {
+    texte.textContent = n < niveaux ? `Niveau ${n} / ${niveaux} · ${points[n - 1]} pts en jeu` : `Image entière · ${points[n - 1]} pts en jeu`;
+    reperes.querySelectorAll(".repere-zoom").forEach((r, i) => r.classList.toggle("atteint", i < n));
+    image.alt = n < niveaux ? `Gros plan, niveau ${n} sur ${niveaux}, de l'image à reconnaître` : "Image entière à reconnaître";
+  };
+
+  const charger = async (n, essai = 0) => {
+    if (!zoomEnCours.actif) return;
+    try {
+      const reponse = await fetch(`${SERVEUR}${question.image}&niveau=${n}`);
+      if (reponse.status === 403 && essai < 8) {
+        zoomEnCours.minuteries.push(setTimeout(() => charger(n, essai + 1), 250));
+        return;
+      }
+      if (!reponse.ok || !zoomEnCours.actif) return;
+      const adresse = URL.createObjectURL(await reponse.blob());
+      const ancienne = image.src;
+      image.src = adresse;
+      if (ancienne.startsWith("blob:")) URL.revokeObjectURL(ancienne);
+      afficherNiveau(n);
+    } catch { /* réseau coupé : le niveau précédent reste affiché */ }
+  };
+
+  afficherNiveau(1);
+  charger(1);
+  for (let n = 2; n <= niveaux; n++) {
+    zoomEnCours.minuteries.push(setTimeout(() => charger(n), (n - 1) * paliersMs + 100));
+  }
+}
+
+/* Après la réponse : l'image entière, et le niveau auquel on a répondu. */
+function devoilerZoom(carte, resultat) {
+  const cadre = carte.querySelector(".cadre-zoom");
+  if (!cadre) return;
+  const image = cadre.querySelector("img");
+  image.src = `${SERVEUR}${cadre.dataset.image}&entiere=1`;
+  image.alt = resultat.bonneReponse;
+  const texte = cadre.querySelector(".indicateur-zoom-texte");
+  if (texte && resultat.niveauZoom) {
+    texte.textContent = resultat.correcte
+      ? `Trouvé au niveau ${resultat.niveauZoom} / 4` : "Image entière";
+  }
+  cadre.querySelectorAll(".repere-zoom").forEach((r) => r.classList.add("atteint"));
 }
 
 function construireChrono(limiteMs, quandEcoule) {
@@ -452,7 +530,9 @@ function construireChrono(limiteMs, quandEcoule) {
     }
   };
 
-  arreterChrono();
+  // Seulement l'ancien chrono : arreterChrono() couperait aussi le zoom de
+  // la nouvelle question, démarré juste avant.
+  clearInterval(chrono.minuterie);
   rafraichir();
   chrono.minuterie = setInterval(rafraichir, 100);
   return bloc;
@@ -514,7 +594,8 @@ function construireCadreImage(question) {
   }
   const cadre = el("div", "cadre-image");
   const image = el("img");
-  image.src = `${SERVEUR}${question.image}`;
+  // Zoom : l'image arrive niveau par niveau (demarrerZoom).
+  if (!question.zoom) image.src = `${SERVEUR}${question.image}`;
   // Texte alternatif qui dit ce qu'il faut reconnaître, sans donner la
   // réponse (« Image à identifier » ne disait pas si c'était un logo, une
   // voiture ou une pièce).
@@ -524,6 +605,7 @@ function construireCadreImage(question) {
     piece: "Photo de la pièce mécanique à reconnaître",
   }[question.mode] || "Image à reconnaître";
   cadre.appendChild(image);
+  if (question.zoom) demarrerZoom(cadre, image, question);
   return cadre;
 }
 
@@ -664,10 +746,13 @@ async function repondre(choix, zonePropositions, carte) {
   if (resultat.correcte && !MODES[partie.mode]?.sansPoints) {
     const secondes = (resultat.dureeMs / 1000).toFixed(1).replace(".", ",");
     const points = el("span", "retour-points", `+${resultat.points} pts`);
-    points.appendChild(el("span", "retour-bonus",
-      ` dont +${resultat.bonusRapidite} rapidité (${secondes} s)`));
+    // Zoom : le niveau fait le barème, il n'y a pas de bonus de rapidité.
+    points.appendChild(el("span", "retour-bonus", resultat.niveauZoom
+      ? ` au niveau ${resultat.niveauZoom} sur 4 (${secondes} s)`
+      : ` dont +${resultat.bonusRapidite} rapidité (${secondes} s)`));
     retour.appendChild(points);
   }
+  devoilerZoom(carte, resultat);
 
   const boutons = el("div", "retour-actions");
 

@@ -896,6 +896,27 @@ main {
   margin-bottom: 1rem;
 }
 
+/* Zoom : indicateur de niveau posé sur l'image. */
+.cadre-zoom { position: relative; }
+.indicateur-zoom {
+  position: absolute;
+  left: 0.6rem;
+  top: 0.6rem;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 20, 27, 0.78);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 640;
+}
+.indicateur-zoom-reperes { display: inline-flex; gap: 3px; }
+.repere-zoom { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, 0.3); }
+.repere-zoom.atteint { background: #fff; }
+.cadre-zoom img { transition: opacity 0.2s; }
+
 /* L'énoncé reçoit le focus à chaque question (lecteurs d'écran) : pas de
    cadre de focus, ce n'est pas un élément sur lequel on agit. */
 .enonce:focus { outline: none; }
