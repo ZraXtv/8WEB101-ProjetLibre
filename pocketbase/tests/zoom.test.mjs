@@ -46,7 +46,13 @@ test("une partie Zoom mélange logos, pièces et modèles", async () => {
 
 test("la question annonce le déroulé, sans crédit ni image entière", async () => {
   const { question } = await nouvellePartie();
-  assert.deepEqual(question.zoom, { niveaux: 4, paliersMs: 5000, points: [400, 300, 200, 100] });
+  const { cadres, ...deroule } = question.zoom;
+  assert.deepEqual(deroule, { niveaux: 4, paliersMs: 5000, points: [400, 100] });
+  // Cadrages emboîtés (départ, puis niveaux 1 à 3), de plus en plus larges.
+  assert.equal(cadres.length, 4);
+  for (let n = 1; n < cadres.length; n++) {
+    assert.ok(cadres[n][2] - cadres[n][0] > cadres[n - 1][2] - cadres[n - 1][0], "cadrage pas plus large que le précédent");
+  }
   assert.equal(question.credit, undefined, "le crédit donnerait la réponse");
   assert.equal(question.propositions.length, 4);
 });
@@ -64,7 +70,7 @@ test("un niveau n'est servi qu'une fois dévoilé", async () => {
   assert.equal(niveau2.headers.get("content-type"), "image/jpeg");
 });
 
-test("barème : 400 points au gros plan, 300 au niveau 2", async () => {
+test("barème : de 400 points au tout début à moins de 330 après 5 s", async () => {
   const { partieId } = await nouvellePartie();
   let bonne = questionEnCours(partieId).reponse;
   let resultat = (await api("POST", `/api/quiz/parties/${partieId}/reponse`, { choix: bonne })).corps;
@@ -78,7 +84,9 @@ test("barème : 400 points au gros plan, 300 au niveau 2", async () => {
   await attendre(5200);
   resultat = (await api("POST", `/api/quiz/parties/${partieId}/reponse`, { choix: bonne })).corps;
   assert.equal(resultat.niveauZoom, 2);
-  assert.equal(resultat.points, 300);
+  // Baisse continue : 400 - 300 × 5,2 / 20 ≈ 320 (arrondi à la dizaine).
+  assert.ok(resultat.points >= 300 && resultat.points <= 330, `${resultat.points} points après 5,2 s`);
+  assert.equal(resultat.points % 10, 0);
   assert.ok(resultat.credit && resultat.credit.licence, "le crédit arrive avec la correction");
 });
 
