@@ -429,57 +429,70 @@ function arreterChrono() {
 
 /* ---- Zoom : la vue recule en continu, du gros plan à l'image entière ----
    Le serveur ne sert chaque image (niveaux 1 à 4) qu'au début de son palier
-   (403 avant) : l'image entière ne quitte jamais le serveur en avance. La
-   page la demande à ce moment-là, la cadre exactement comme la vue
-   précédente se terminait (cadrages de cadres.json, transmis avec la
-   question), puis la fait reculer jusqu'à son propre cadrage pendant le
-   reste du palier : le recul paraît continu. Les points en jeu baissent en
-   même temps, comme au serveur (de 400 à 100). */
-const zoomEnCours = { minuteries: [], intervalle: null, actif: false };
+   (403 avant) : l'image entière ne quitte jamais le serveur en avance.
+
+   Le recul est calculé ici, image par image (requestAnimationFrame) :
+   - les positions sont en « unités image » : l'image entière va de 0 à A
+     en largeur (A = largeur / hauteur) et de 0 à 1 en hauteur ;
+   - la « fenêtre » est la partie de l'image entière que montre la vue, aux
+     proportions de la vue (quelles qu'elles soient : ordinateur, mobile) ;
+   - pendant le palier n, la fenêtre s'élargit de la plus grande fenêtre
+     tenant dans le cadrage n-1 à la plus grande tenant dans le cadrage n
+     (cadres.json, transmis avec la question). Les cadrages étant emboîtés,
+     la fenêtre reste toujours dans l'image affichée : jamais de vide, et
+     le passage d'une image à la suivante ne se voit pas ;
+   - au dernier palier, elle finit sur l'image entière, en entier.
+   Les points en jeu baissent en même temps, comme au serveur (400 à 100). */
+const zoomEnCours = { minuteries: [], intervalle: null, animation: 0, actif: false };
 
 function arreterZoom() {
   zoomEnCours.actif = false;
   zoomEnCours.minuteries.splice(0).forEach(clearTimeout);
   clearInterval(zoomEnCours.intervalle);
   zoomEnCours.intervalle = null;
+  cancelAnimationFrame(zoomEnCours.animation);
 }
 
-/* Rectangle du cadrage précédent, en fractions de la vue (carrée) qui
-   affiche l'image du niveau courant. Niveaux 1 à 3 : l'image est un
-   cadrage carré qui remplit la vue. Niveau 4 : l'image entière, centrée
-   dans la vue (bandes sur les côtés ou en haut et en bas). */
-function rectangleDepart(cadres, niveau, image) {
-  const [g, h, d, b] = cadres[niveau - 1];
-  if (niveau < 4) {
-    const [G, H, D, B] = cadres[niveau];
-    return { x: (g - G) / (D - G), y: (h - H) / (B - H), l: (d - g) / (D - G), t: (b - h) / (B - H) };
-  }
-  const largeur = image.naturalWidth, hauteur = image.naturalHeight;
-  const lv = largeur >= hauteur ? 1 : largeur / hauteur;
-  const hv = largeur >= hauteur ? hauteur / largeur : 1;
-  const x0 = (1 - lv) / 2, y0 = (1 - hv) / 2;
-  return { x: x0 + g * lv, y: y0 + h * hv, l: (d - g) * lv, t: (b - h) * hv };
+/** Cadrage [gauche, haut, droite, bas] (fractions) en unités image. */
+function enUnites([g, h, d, b], A) {
+  return { x0: g * A, y0: h, x1: d * A, y1: b };
 }
 
-/* Place l'image pour qu'elle montre d'abord « rect », puis l'anime jusqu'à
-   son cadrage complet en dureeMs. Un agrandissement d'un facteur s autour
-   du point O envoie X sur O + s(X - O) : pour que rect remplisse la vue,
-   s = 1 / largeur de rect et O = rect.x / (1 - rect.l). */
-function animerRecul(image, rect, dureeMs, animer) {
-  image.style.transition = "none";
-  if (rect.l < 0.999) {
-    image.style.transformOrigin = `${(rect.x / (1 - rect.l)) * 100}% ${(rect.y / (1 - rect.t)) * 100}%`;
-    image.style.transform = `scale(${1 / rect.l})`;
-  } else {
-    image.style.transform = "none";
-  }
-  if (!animer) {
-    image.style.transform = "none";
-    return;
-  }
-  void image.offsetWidth; // applique la position de départ avant l'animation
-  image.style.transition = `transform ${Math.max(200, dureeMs)}ms linear`;
-  image.style.transform = "scale(1)";
+/** Plus grande fenêtre aux proportions de la vue (largeur / hauteur = v)
+    qui tient dans le rectangle r, centrée dans r. */
+function fenetreDans(r, v) {
+  const l = r.x1 - r.x0, h = r.y1 - r.y0;
+  const [fl, fh] = l / h >= v ? [h * v, h] : [l, l / v];
+  const cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2;
+  return { x0: cx - fl / 2, y0: cy - fh / 2, x1: cx + fl / 2, y1: cy + fh / 2 };
+}
+
+/** Plus petite fenêtre aux proportions de la vue qui contient toute
+    l'image (bandes blanches sur les côtés ou en haut et en bas). */
+function fenetreAutour(A, v) {
+  const [fl, fh] = A >= v ? [A, A / v] : [v, 1];
+  return { x0: (A - fl) / 2, y0: (1 - fh) / 2, x1: (A + fl) / 2, y1: (1 + fh) / 2 };
+}
+
+/** Fenêtre entre a et b, p de 0 à 1. La taille suit une progression
+    géométrique (vitesse de recul constante à l'œil) ; les bords bougent
+    tous ensemble, donc la fenêtre reste dans tout rectangle qui contient
+    a et b. */
+function fenetreEntre(a, b, p) {
+  const la = a.x1 - a.x0, lb = b.x1 - b.x0;
+  const q = Math.abs(lb - la) < 1e-9 ? p : (la * (lb / la) ** p - la) / (lb - la);
+  const m = (u, w) => u + (w - u) * q;
+  return { x0: m(a.x0, b.x0), y0: m(a.y0, b.y0), x1: m(a.x1, b.x1), y1: m(a.y1, b.y1) };
+}
+
+/** Place l'image (qui couvre le rectangle r de l'image entière) pour que la
+    vue montre exactement la fenêtre f. */
+function placerDansVue(image, vue, r, f) {
+  const s = vue.clientWidth / (f.x1 - f.x0); // pixels par unité image
+  image.style.left = `${(r.x0 - f.x0) * s}px`;
+  image.style.top = `${(r.y0 - f.y0) * s}px`;
+  image.style.width = `${(r.x1 - r.x0) * s}px`;
+  image.style.height = `${(r.y1 - r.y0) * s}px`;
 }
 
 function demarrerZoom(cadre, image, question) {
@@ -489,9 +502,9 @@ function demarrerZoom(cadre, image, question) {
   cadre.classList.add("cadre-zoom");
   cadre.dataset.image = question.image;
   const debut = performance.now();
-  // Recul animé, sauf si le système demande de réduire les animations (on
-  // passe alors d'une image à l'autre sans mouvement) ou sans cadrages.
-  const animer = !!cadres && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Sans mouvement si le système demande de réduire les animations : la vue
+  // passe d'un cadrage à l'autre à chaque palier.
+  const animer = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const vue = el("div", "zoom-vue");
   image.classList.add("zoom-image");
@@ -515,6 +528,28 @@ function demarrerZoom(cadre, image, question) {
   afficherPoints();
   zoomEnCours.intervalle = setInterval(afficherPoints, 200);
 
+  // Proportions de l'image entière, déduites d'un cadrage carré :
+  // (d - g) × largeur = (b - h) × hauteur.
+  const A = cadres ? (cadres[1][3] - cadres[1][1]) / (cadres[1][2] - cadres[1][0]) : 1;
+  // Rectangle couvert par l'image de chaque niveau (1 à 3 : un cadrage ;
+  // 4 : l'image entière) et cadrage de départ (niveau 0).
+  const couvert = (n) => (n >= niveaux ? { x0: 0, y0: 0, x1: A, y1: 1 } : enUnites(cadres[n], A));
+  // Fenêtre en fin de palier n (n = 0 : au tout début).
+  const fenetreFin = (n, v) => (n >= niveaux ? fenetreAutour(A, v) : fenetreDans(enUnites(cadres[n], A), v));
+  const etat = { niveau: 0, arrivee: 0 };
+
+  const dessiner = () => {
+    if (!zoomEnCours.actif) return;
+    zoomEnCours.animation = requestAnimationFrame(dessiner);
+    const n = etat.niveau;
+    if (!n || !vue.clientWidth || !vue.clientHeight) return;
+    const v = vue.clientWidth / vue.clientHeight;
+    // Le palier n va de l'arrivée de son image à la fin de son palier.
+    const fin = n * paliersMs;
+    const p = animer ? Math.min(1, Math.max(0, (performance.now() - debut - etat.arrivee) / Math.max(1, fin - etat.arrivee))) : 1;
+    placerDansVue(image, vue, couvert(n), fenetreEntre(fenetreFin(n - 1, v), fenetreFin(n, v), p));
+  };
+
   const charger = async (n, essai = 0) => {
     if (!zoomEnCours.actif) return;
     try {
@@ -528,30 +563,38 @@ function demarrerZoom(cadre, image, question) {
       const chargee = new Image();
       chargee.src = adresse;
       await chargee.decode();
-      if (!zoomEnCours.actif) return;
+      if (!zoomEnCours.actif || n < etat.niveau) return;
       const ancienne = image.src;
       image.src = adresse;
       if (ancienne.startsWith("blob:")) URL.revokeObjectURL(ancienne);
-      const finPalier = n * paliersMs - (performance.now() - debut);
-      if (cadres) animerRecul(image, rectangleDepart(cadres, n, chargee), finPalier, animer);
+      if (cadres) {
+        etat.niveau = n;
+        etat.arrivee = performance.now() - debut;
+        dessiner();
+      }
       reperes.querySelectorAll(".repere-zoom").forEach((r, i) => r.classList.toggle("atteint", i < n));
       image.alt = n < niveaux ? `Gros plan, niveau ${n} sur ${niveaux}, de l'image à reconnaître` : "Image entière à reconnaître";
     } catch { /* réseau coupé : l'image précédente reste affichée */ }
   };
 
+  // Sans cadrages (gros plans d'une ancienne version) : chaque image
+  // s'affiche entière dans la vue, sans recul.
+  vue.classList.toggle("sans-cadrages", !cadres);
   charger(1);
   for (let n = 2; n <= niveaux; n++) {
     zoomEnCours.minuteries.push(setTimeout(() => charger(n), (n - 1) * paliersMs + 50));
   }
 }
 
-/* Après la réponse : l'image entière, sans animation, et les points. */
+/* Après la réponse : l'image entière, en entier, sans animation, et les
+   points. */
 function devoilerZoom(carte, resultat) {
   const cadre = carte.querySelector(".cadre-zoom");
   if (!cadre) return;
+  const vue = cadre.querySelector(".zoom-vue");
   const image = cadre.querySelector("img");
-  image.style.transition = "none";
-  image.style.transform = "none";
+  vue.classList.add("sans-cadrages");
+  for (const propriete of ["left", "top", "width", "height"]) image.style.removeProperty(propriete);
   image.src = `${SERVEUR}${cadre.dataset.image}&entiere=1`;
   image.alt = resultat.bonneReponse;
   const texte = cadre.querySelector(".indicateur-zoom-texte");
