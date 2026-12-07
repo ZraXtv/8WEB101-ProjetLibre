@@ -272,7 +272,7 @@ joueur, d'une séance à l'autre.
 - **La difficulté s'adapte**, épreuve par épreuve. Le niveau (facile,
   moyen, difficile) monte quand au moins 80 % des 8 dernières réponses
   sont justes, et descend à 50 % ou moins (après au moins 6 réponses au même
-  niveau). La première séance commence au niveau moyen.
+  niveau). La première séance commence au niveau facile.
 - **Les questions ratées reviennent** (répétition espacée) : 3 questions plus
   tard, puis 6, 12 et 24 à chaque bonne réponse. Après 4 réussites
   d'affilée, la question est apprise ; une erreur remet l'écart à 3. Une
