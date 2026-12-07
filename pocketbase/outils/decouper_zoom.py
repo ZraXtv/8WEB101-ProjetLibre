@@ -14,6 +14,13 @@ l'image, la zone où les contours sont les plus marqués (somme du gradient
 dans une fenêtre glissante) et y centre les trois cadrages, emboîtés les uns
 dans les autres pour que le dézoom reste continu.
 
+Le script écrit aussi donnees/images/zoom/cadres.json : la position de
+chaque cadrage dans l'image (fractions de la largeur et de la hauteur),
+plus un cadrage de départ encore plus serré (niveau 0, jamais servi seul).
+La page s'en sert pour un recul continu : chaque image arrive cadrée
+exactement comme la précédente se terminait, puis recule jusqu'à son propre
+cadrage. Ce n'est que de la géométrie, sans rien qui trahisse la réponse.
+
 Pendant la question, le serveur n'envoie que le niveau atteint : l'image
 entière ne quitte pas le serveur avant la fin du dernier palier. Relancer le
 script après avoir ajouté ou remplacé une image ; seuls les gros plans
@@ -35,6 +42,7 @@ ZOOM = IMAGES / "zoom"
 # Part du petit côté de l'image couverte par chaque niveau (le 4 est l'image
 # entière). Plus le chiffre est petit, plus le gros plan est serré.
 NIVEAUX = {1: 0.28, 2: 0.48, 3: 0.72}
+DEPART = 0.18       # cadrage du tout début du recul, dans l'image du niveau 1
 LARGEUR_MAX = 520   # pixels : un gros plan n'a pas besoin de plus
 LARGEUR_MIN = 400   # pixels : un gros plan d'une petite image est agrandi
 QUALITE = 72        # JPEG
@@ -111,23 +119,34 @@ def cadrage(image, centre, part):
     return gauche, haut, gauche + cote, haut + cote
 
 
+def fractions(boite, image):
+    """Boîte en pixels → [gauche, haut, droite, bas] en fractions de l'image."""
+    largeur, hauteur = image.size
+    return [round(boite[0] / largeur, 5), round(boite[1] / hauteur, 5),
+            round(boite[2] / largeur, 5), round(boite[3] / hauteur, 5)]
+
+
 def main():
     tout = "--tout" in sys.argv[1:]
     faits = ignores = absents = 0
+    cadres = {}
     for mode, nom, chemin in images_a_traiter():
         if not chemin.exists():
             absents += 1
             continue
         dossier = ZOOM / mode
         sorties = {n: dossier / f"{nom}-{n}.jpg" for n in NIVEAUX}
+        image = ouvrir(chemin)
+        # Le centre est cherché pour le gros plan le plus serré ; les niveaux
+        # suivants s'élargissent autour de lui. Calcul déterministe : les
+        # cadrages sont recalculés à chaque passage, à l'identique.
+        centre = centre_du_detail(image, NIVEAUX[1])
+        cadres[f"{mode}/{nom}"] = [fractions(cadrage(image, centre, part), image)
+                                   for part in (DEPART, *NIVEAUX.values())]
         if not tout and all(s.exists() and s.stat().st_mtime >= chemin.stat().st_mtime for s in sorties.values()):
             ignores += 1
             continue
         dossier.mkdir(parents=True, exist_ok=True)
-        image = ouvrir(chemin)
-        # Le centre est cherché pour le gros plan le plus serré ; les niveaux
-        # suivants s'élargissent autour de lui.
-        centre = centre_du_detail(image, NIVEAUX[1])
         for niveau, part in NIVEAUX.items():
             morceau = image.crop(cadrage(image, centre, part))
             # Un gros plan sur un petit logo ne fait que quelques dizaines de
@@ -139,7 +158,10 @@ def main():
             morceau.thumbnail((LARGEUR_MAX, LARGEUR_MAX))
             morceau.save(sorties[niveau], "JPEG", quality=QUALITE, optimize=True)
         faits += 1
-    print(f"{faits} images découpées, {ignores} déjà à jour, {absents} introuvables.")
+    ZOOM.mkdir(parents=True, exist_ok=True)
+    (ZOOM / "cadres.json").write_text(json.dumps(cadres, separators=(",", ":"), sort_keys=True) + "\n", encoding="utf-8")
+    print(f"{faits} images découpées, {ignores} déjà à jour, {absents} introuvables, "
+          f"{len(cadres)} cadrages dans cadres.json.")
 
 
 if __name__ == "__main__":
