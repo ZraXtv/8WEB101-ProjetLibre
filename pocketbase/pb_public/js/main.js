@@ -127,6 +127,8 @@ function messageErreur(statut, corps) {
     return champs.email.code === "validation_not_unique"
       ? "Un compte existe déjà avec ce courriel." : "Adresse courriel invalide.";
   }
+  if (champs.oldPassword) return "Le mot de passe actuel est incorrect.";
+  if (champs.passwordConfirm) return "Les deux mots de passe ne correspondent pas.";
   if (champs.password) return "Le mot de passe doit faire entre 10 et 71 caractères.";
   if (champs.name) return "Le pseudonyme est requis (40 caractères au plus).";
   if (champs.region) return "Région inconnue.";
@@ -1166,6 +1168,7 @@ async function initProfil(utilisateur) {
   document.getElementById("titre-profil").textContent = `Profil de ${utilisateur.nom}`;
   initFormulaireRegion(utilisateur);
   initFormulairePseudonyme(utilisateur);
+  initFormulaireMotDePasse(utilisateur);
   initProgression();
   initBadges();
 
@@ -1701,6 +1704,48 @@ function initFormulairePseudonyme(utilisateur) {
       champ.value = compte.name;
       document.getElementById("titre-profil").textContent = `Profil de ${compte.name}`;
       toast("Pseudonyme changé.", "succes");
+    } catch (erreur) {
+      toast(erreur.message, "erreur");
+    }
+    bouton.disabled = false;
+  });
+}
+
+/* Changer de mot de passe : PocketBase exige l'ancien, puis invalide toutes
+   les sessions du compte (jetons). On se reconnecte aussitôt avec le nouveau
+   mot de passe, pour que le joueur reste connecté sur cet appareil ; ses
+   autres appareils, eux, sont déconnectés. */
+function initFormulaireMotDePasse(utilisateur) {
+  const formulaire = document.getElementById("form-mot-de-passe");
+  if (!formulaire) return;
+  const { actuel, nouveau, confirmation } = formulaire.elements;
+
+  formulaire.addEventListener("submit", async (evenement) => {
+    evenement.preventDefault();
+    if (nouveau.value !== confirmation.value) {
+      toast("Les deux mots de passe ne correspondent pas.", "erreur");
+      confirmation.focus();
+      return;
+    }
+    if (nouveau.value === actuel.value) {
+      toast("Le nouveau mot de passe doit être différent de l'actuel.", "erreur");
+      nouveau.focus();
+      return;
+    }
+    const bouton = formulaire.querySelector("button[type='submit']");
+    bouton.disabled = true;
+    try {
+      const compte = await api(`/api/collections/users/records/${utilisateur.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          oldPassword: actuel.value,
+          password: nouveau.value,
+          passwordConfirm: confirmation.value,
+        }),
+      });
+      await seConnecter(compte.email, nouveau.value);
+      formulaire.reset();
+      toast("Mot de passe changé.", "succes");
     } catch (erreur) {
       toast(erreur.message, "erreur");
     }

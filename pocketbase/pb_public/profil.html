@@ -114,6 +114,23 @@
               <button type="submit">Changer de pseudonyme</button>
             </form>
           </section>
+
+          <section class="carte" aria-labelledby="titre-mot-de-passe">
+            <h3 id="titre-mot-de-passe">Mot de passe</h3>
+            <form id="form-mot-de-passe" class="formulaire">
+              <label for="mdp-actuel">Mot de passe actuel</label>
+              <input type="password" id="mdp-actuel" name="actuel" required autocomplete="current-password">
+              <label for="mdp-nouveau">Nouveau mot de passe</label>
+              <input type="password" id="mdp-nouveau" name="nouveau" required
+                     minlength="10" maxlength="71" autocomplete="new-password">
+              <label for="mdp-confirmation">Confirmer le nouveau mot de passe</label>
+              <input type="password" id="mdp-confirmation" name="confirmation" required
+                     minlength="10" maxlength="71" autocomplete="new-password">
+              <p class="note">Au moins 10 caractères, sans reprendre votre pseudonyme ni votre courriel.
+                Vos autres appareils seront déconnectés.</p>
+              <button type="submit">Changer de mot de passe</button>
+            </form>
+          </section>
         </div>
       </section>
     </div>
