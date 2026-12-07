@@ -1511,6 +1511,12 @@ tbody tr:hover { background: var(--surface-2); }
 /* Classement : détail sous le nom, visible seulement sur téléphone. */
 .table-classement .detail-mobile { display: none; }
 .table-classement .cellule-score { font-weight: 640; }
+.table-classement .ligne-separation td {
+  padding: 0.3rem 1rem;
+  text-align: center;
+  color: var(--texte-doux);
+  letter-spacing: 0.3em;
+}
 /* Ligne du joueur connecté. */
 .table-classement tr.ligne-moi td { background: var(--accent-100); }
 .table-classement tr.ligne-moi td:first-child { box-shadow: inset 3px 0 0 var(--accent); }

@@ -294,6 +294,39 @@ routerAdd("GET", "/api/quiz/classement", (e) => {
   ));
 });
 
+/* Position du joueur connecté dans le classement, pour l'afficher quand il
+   n'est pas dans les 50 premiers. Rang = 1 + nombre de joueurs dont le
+   meilleur score est strictement supérieur (mêmes filtres que le
+   classement). 204 si le joueur n'a pas encore de partie classée. */
+routerAdd("GET", "/api/quiz/classement/moi", (e) => {
+  const q = require(`${__hooks}/quiz/commun.js`);
+  const j = q.joueur(e);
+  if (!j) return q.erreur(e, 401, "Non connecté.");
+  const mode = String(e.request.url.query().get("mode") || "").trim();
+  if (mode && !q.MODES[mode]) return q.erreur(e, 400, "Mode inconnu.");
+  if (mode && q.MODES[mode].sansPoints) return q.erreur(e, 400, "Cette épreuve n'a pas de classement.");
+
+  const filtre = "p.terminee = TRUE AND p.mode != 'terminologie' AND ({:mode} = '' OR p.mode = {:mode})";
+  const ligne = q.lignes(
+    "SELECT COUNT(*) AS parties_jouees, COALESCE(MAX(p.score), 0) AS meilleur_score, " +
+    `COALESCE(SUM(p.bonnes_reponses), 0) AS total_bonnes FROM parties p WHERE p.utilisateur = {:u} AND ${filtre}`,
+    { u: j.id, mode },
+    { parties_jouees: 0, meilleur_score: 0, total_bonnes: 0 },
+  )[0];
+  if (!ligne.parties_jouees) return e.noContent(204);
+
+  const devant = q.lignes(
+    `SELECT COUNT(*) AS n FROM (SELECT MAX(p.score) AS meilleur FROM parties p WHERE ${filtre} ` +
+    "AND p.utilisateur != '' GROUP BY p.utilisateur HAVING meilleur > {:score})",
+    { mode, score: ligne.meilleur_score },
+    { n: 0 },
+  )[0].n;
+
+  return e.json(200, {
+    rang: devant + 1, nom: j.getString("name"), region: j.getString("region") || "", moi: true, ...ligne,
+  });
+});
+
 routerAdd("GET", "/api/quiz/mes-statistiques", (e) => {
   const q = require(`${__hooks}/quiz/commun.js`);
   const j = q.joueur(e);
