@@ -1511,6 +1511,17 @@ tbody tr:hover { background: var(--surface-2); }
 /* Classement : détail sous le nom, visible seulement sur téléphone. */
 .table-classement .detail-mobile { display: none; }
 .table-classement .cellule-score { font-weight: 640; }
+/* Ligne du joueur connecté. */
+.table-classement tr.ligne-moi td { background: var(--accent-100); }
+.table-classement tr.ligne-moi td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.etiquette-moi {
+  margin-left: 0.45rem;
+  padding: 1px 8px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
+  vertical-align: middle;
+}
 
 @media (max-width: 599px) {
   .table-classement .col-secondaire { display: none; }

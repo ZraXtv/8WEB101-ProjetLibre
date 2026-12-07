@@ -1112,6 +1112,10 @@ async function chargerClassement() {
     const bonnes = `${ligne.total_bonnes} bonne${ligne.total_bonnes > 1 ? "s" : ""} réponse${ligne.total_bonnes > 1 ? "s" : ""}`;
     celluleJoueur.appendChild(el("span", "detail-mobile", `${parties} · ${bonnes}`));
     tr.appendChild(celluleJoueur);
+    if (ligne.moi) {
+      tr.classList.add("ligne-moi");
+      celluleJoueur.querySelector(".nom-joueur").after(el("span", "etiquette etiquette-moi", "vous"));
+    }
     tr.appendChild(el("td", "cellule-score", `${ligne.meilleur_score} pts`));
     tr.appendChild(el("td", "col-secondaire", String(ligne.parties_jouees)));
     tr.appendChild(el("td", "col-secondaire", String(ligne.total_bonnes)));

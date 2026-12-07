@@ -274,19 +274,23 @@ routerAdd("GET", "/api/quiz/classement", (e) => {
   const mode = String(e.request.url.query().get("mode") || "").trim();
   if (mode && !q.MODES[mode]) return q.erreur(e, 400, "Mode inconnu.");
   if (mode && q.MODES[mode].sansPoints) return q.erreur(e, 400, "Cette épreuve n'a pas de classement.");
+  // Joueur connecté : sa ligne est marquée (« moi ») pour être mise en
+  // évidence, sans envoyer l'identifiant des autres joueurs.
+  const j = q.joueur(e);
+  const moi = j ? j.id : "";
 
   return e.json(200, q.lignes(
     // Jamais NULL : PocketBase ne sait pas le ranger dans un champ texte, et la
     // requête entière échouait pour un joueur sans région.
     "SELECT u.name AS nom, COALESCE(u.region, '') AS region, MAX(p.score) AS meilleur_score, " +
     "COUNT(*) AS parties_jouees, " +
-    "SUM(p.bonnes_reponses) AS total_bonnes " +
+    "SUM(p.bonnes_reponses) AS total_bonnes, (p.utilisateur = {:moi}) AS moi " +
     "FROM parties p JOIN users u ON u.id = p.utilisateur " +
     // Les parties de terminologie ne rapportent aucun point : hors classement.
     "WHERE p.terminee = TRUE AND p.mode != 'terminologie' AND ({:mode} = '' OR p.mode = {:mode}) " +
     "GROUP BY p.utilisateur ORDER BY meilleur_score DESC LIMIT 50",
-    { mode },
-    { nom: "", region: "", meilleur_score: 0, parties_jouees: 0, total_bonnes: 0 },
+    { mode, moi },
+    { nom: "", region: "", meilleur_score: 0, parties_jouees: 0, total_bonnes: 0, moi: false },
   ));
 });
 
