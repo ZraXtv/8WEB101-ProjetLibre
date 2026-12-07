@@ -1217,6 +1217,8 @@ async function initProfil(utilisateur) {
   }
 
   const zoneRecentes = document.getElementById("parties-recentes");
+  // Pas de partie : le titre seul, sans rien dessous, faisait vide.
+  document.getElementById("titre-recentes").hidden = !stats.recentes.length;
   if (!stats.recentes.length) {
     zoneRecentes.replaceChildren();
     return;
