@@ -67,6 +67,10 @@ routerAdd("POST", "/api/quiz/parties", (e) => {
 
   if (!q.MODES[mode]) return q.erreur(e, 400, "Mode de jeu inconnu.");
   if (!(difficulte in q.DIFFICULTES)) return q.erreur(e, 400, "Difficulté inconnue.");
+  const impossible = difficulte === "impossible";
+  if (impossible && mode !== require(`${__hooks}/quiz/impossible.js`).IMPOSSIBLE.mode) {
+    return q.erreur(e, 400, "La difficulté Impossible se joue avec les photos de modèles.");
+  }
 
   const j = q.joueur(e);
   const region = j ? j.getString("region") : "";
@@ -75,7 +79,9 @@ routerAdd("POST", "/api/quiz/parties", (e) => {
   // ici plutôt que dans la requête.
   const voulue = q.DIFFICULTES[difficulte];
   const { niveau, leurresDe, jouables: toutesJouables } = q.preparerTirage($app, mode, region);
-  const jouables = toutesJouables.filter((r) => voulue === null || niveau[r.id] === voulue);
+  // Impossible : seulement les photos dont les quarts existent.
+  const jouables = toutesJouables.filter((r) => (voulue === null || niveau[r.id] === voulue)
+    && (!impossible || r.getString("fichier")));
   if (!jouables.length) {
     return q.erreur(e, 409, "Pas encore assez de questions dans ce mode. Revenez bientôt !");
   }
@@ -99,13 +105,15 @@ routerAdd("POST", "/api/quiz/parties", (e) => {
     const collection = tx.findCollectionByNameOrId("questions_partie");
     tirage.forEach((question, position) => {
       const bonne = question.getString("reponse");
-      const propositions = q.melanger(leurresDe(question).concat([bonne]));
+      // Impossible : la réponse s'écrit, et un quart de la photo est tiré.
+      const propositions = impossible ? [] : q.melanger(leurresDe(question).concat([bonne]));
       const qp = new Record(collection);
       qp.set("partie", partie.id);
       qp.set("position", position);
       qp.set("question", question.id);
       qp.set("propositions", propositions);
       qp.set("difficulte", niveau[question.id]);
+      if (impossible) qp.set("quart", Math.floor(Math.random() * 4));
       qp.set("repondue", false);
       tx.save(qp);
       if (position === 0) premiere = qp;
@@ -142,7 +150,7 @@ routerAdd("POST", "/api/quiz/parties/{id}/reponse", (e) => {
   const q = require(`${__hooks}/quiz/commun.js`);
   const corps = e.requestInfo().body || {};
   // Une réponse vide signifie que le temps est écoulé côté navigateur.
-  const choix = String(corps.choix || "").trim();
+  const choix = String(corps.choix || "").trim().slice(0, 100);
 
   const { partie, reponse } = q.partieDe(e);
   if (reponse) return reponse;
@@ -157,8 +165,9 @@ routerAdd("POST", "/api/quiz/parties/{id}/reponse", (e) => {
     const courante = q.questionCourante(tx, p);
     if (!courante) { statut = 409; resultat = { erreur: "Plus aucune question en attente." }; return; }
 
+    const impossible = p.getString("difficulte") === "impossible";
     const propositions = q.propositionsDe(courante);
-    if (choix && propositions.indexOf(choix) === -1) {
+    if (choix && !impossible && propositions.indexOf(choix) === -1) {
       statut = 400; resultat = { erreur: "Cette réponse ne fait pas partie des propositions." };
       return;
     }
@@ -177,11 +186,19 @@ routerAdd("POST", "/api/quiz/parties/{id}/reponse", (e) => {
 
     const question = tx.findRecordById("questions", courante.getString("question"));
     const bonneReponse = question.getString("reponse");
-    const correcte = !tempsEcoule && choix === bonneReponse;
+    // Impossible : 2 = modèle trouvé, 1 = marque seulement, 0 = rien.
+    const ip = require(`${__hooks}/quiz/impossible.js`);
+    const trouve = impossible && !tempsEcoule ? ip.evaluer(choix, bonneReponse) : 0;
+    const correcte = impossible ? trouve === 2 : !tempsEcoule && choix === bonneReponse;
 
     let points = 0, bonus = 0;
-    // Terminologie : ni base ni bonus de rapidité.
-    if (correcte && !q.MODES[question.getString("mode")].sansPoints) {
+    if (impossible && trouve > 0) {
+      // Base fixe : ×3 pour le modèle, ×1 pour la marque, plus la rapidité.
+      const rapidite = Math.max(0, q.DUREE_MAX_QUESTION_MS - dureeMs) / q.DUREE_MAX_QUESTION_MS;
+      bonus = Math.floor(q.BONUS_RAPIDITE_MAX * rapidite);
+      points = q.POINTS_BASE * (trouve === 2 ? ip.IMPOSSIBLE.coefModele : ip.IMPOSSIBLE.coefMarque) + bonus;
+    } else if (correcte && !impossible && !q.MODES[question.getString("mode")].sansPoints) {
+      // Partie normale (la terminologie, sans points, n'en a pas).
       const rapidite = Math.max(0, q.DUREE_MAX_QUESTION_MS - dureeMs) / q.DUREE_MAX_QUESTION_MS;
       bonus = Math.floor(q.BONUS_RAPIDITE_MAX * rapidite);
       const niveau = courante.getInt("difficulte") || question.getInt("difficulte");
@@ -195,6 +212,7 @@ routerAdd("POST", "/api/quiz/parties/{id}/reponse", (e) => {
     courante.set("reponse_donnee", choix);
     courante.set("correcte", correcte);
     courante.set("duree_ms", dureeMs);
+    if (impossible) courante.set("trouve", trouve);
     tx.save(courante);
 
     // Le compte inclut la réponse qu'on vient d'enregistrer : un palier pile
@@ -234,6 +252,14 @@ routerAdd("POST", "/api/quiz/parties/{id}/reponse", (e) => {
       // Comment reconnaître le modèle : envoyé seulement une fois la réponse
       // donnée, sinon il servirait d'antisèche.
       astuce: question.getString("astuce") || null,
+      // Impossible : ce qui a été trouvé, la marque attendue, et la photo
+      // entière (enfin servie) avec le quart montré.
+      impossible: impossible ? {
+        trouve,
+        marque: ip.decouper(bonneReponse).marque,
+        quart: courante.getInt("quart"),
+        imageEntiere: `/api/quiz/parties/${p.id}/image?q=${courante.getInt("position")}&entiere=1`,
+      } : null,
     };
   });
   return e.json(statut, resultat);
@@ -251,6 +277,27 @@ routerAdd("GET", "/api/quiz/parties/{id}/image", (e) => {
     return e.json(404, { erreur: "Partie introuvable." });
   }
   const q = require(`${__hooks}/quiz/commun.js`);
+  const impossible = partie.getString("difficulte") === "impossible";
+
+  // Photo entière d'une question déjà répondue (correction en Impossible).
+  if (e.request.url.query().get("entiere") === "1") {
+    const position = Number(e.request.url.query().get("q"));
+    const repondues = $app.findRecordsByFilter(
+      "questions_partie", "partie = {:p} && position = {:pos} && repondue = true", "", 1, 0,
+      { p: partie.id, pos: position },
+    );
+    if (!repondues.length) return e.json(404, { erreur: "Aucune image à afficher." });
+    const question = $app.findRecordById("questions", repondues[0].getString("question"));
+    e.response.header().set("Cache-Control", "no-store, private");
+    const stockage = $app.newFilesystem();
+    try {
+      stockage.serve(e.response, e.request, `${question.baseFilesPath()}/${question.getString("image")}`, "image");
+    } finally {
+      stockage.close();
+    }
+    return;
+  }
+
   const courante = q.questionCourante($app, partie);
   if (!courante || !partie.getFloat("debut_question")) {
     return e.json(404, { erreur: "Aucune image à afficher." });
@@ -259,6 +306,18 @@ routerAdd("GET", "/api/quiz/parties/{id}/image", (e) => {
   // Terminologie : question sans image.
   if (!question.getString("image")) return e.json(404, { erreur: "Aucune image à afficher." });
   e.response.header().set("Cache-Control", "no-store, private");
+  // Impossible : seulement le quart tiré au sort (préparé par
+  // outils/decouper_quarts.py), jamais la photo entière avant la réponse.
+  if (impossible) {
+    const fichier = `donnees/images/quarts/${question.getString("fichier")}-${courante.getInt("quart")}.jpg`;
+    let octets;
+    try {
+      octets = $os.readFile(fichier);
+    } catch (_) {
+      return e.json(404, { erreur: "Quart de photo introuvable." });
+    }
+    return e.blob(200, "image/jpeg", octets);
+  }
   const stockage = $app.newFilesystem();
   try {
     stockage.serve(e.response, e.request, `${question.baseFilesPath()}/${question.getString("image")}`, "image");
