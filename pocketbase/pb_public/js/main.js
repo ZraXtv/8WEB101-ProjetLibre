@@ -230,10 +230,10 @@ let difficulteChoisie = "toutes";
 
 // Début de la phrase d'accueil, selon la difficulté choisie.
 const INTRO_EPREUVES = {
-  toutes: "Quatre épreuves",
-  facile: "Quatre épreuves faciles",
-  moyen: "Quatre épreuves de difficulté moyenne",
-  difficile: "Quatre épreuves difficiles",
+  toutes: "Cinq épreuves",
+  facile: "Cinq épreuves faciles",
+  moyen: "Cinq épreuves de difficulté moyenne",
+  difficile: "Cinq épreuves difficiles",
   impossible: "Une épreuve impossible",
 };
 

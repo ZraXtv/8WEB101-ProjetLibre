@@ -726,8 +726,17 @@ main {
   .grille-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+/* Cinq épreuves sur grand écran : trois cartes, puis deux plus larges
+   (grille de six colonnes), plutôt qu'une carte seule sur sa ligne. */
 @media (min-width: 1180px) {
-  .grille-modes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .grille-modes { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .grille-modes > li { grid-column: span 2; }
+  .grille-modes > li:nth-child(n + 4) { grid-column: span 3; }
+}
+
+/* Deux colonnes : une dernière carte seule prend toute la largeur. */
+@media (min-width: 600px) and (max-width: 1179px) {
+  .grille-modes > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 
 /* Chaque carte est un <button> dans un <li> : sans largeur et hauteur
@@ -1329,6 +1338,8 @@ main {
   grid-template-columns: minmax(0, 360px);
   justify-content: center;
 }
+/* Une seule carte en Impossible : pas d'étalement sur plusieurs colonnes. */
+.grille-modes.grille-impossible > li { grid-column: auto; }
 
 .carte-impossible .carte-mode-icone { background: var(--accent-100); }
 
