@@ -432,6 +432,13 @@ function construireChrono(limiteMs, quandEcoule) {
   return bloc;
 }
 
+/* Défilement animé, sauf si le système demande de réduire les animations
+   (réglage d'accessibilité : les mouvements peuvent gêner, voire donner la
+   nausée). Les animations CSS suivent déjà ce réglage. */
+function defilement() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+}
+
 /* Nouvelle question : le focus va sur l'énoncé. Sans cela, il retombait
    en haut de la page (le bouton cliqué a disparu) et un lecteur d'écran ne
    lisait pas la question. Les raccourcis 1 à 4 marchent toujours. */
@@ -671,7 +678,7 @@ async function repondre(choix, zonePropositions, carte) {
   ajouterSuiteReponse(zoneRetour, resultat, carte);
 
   suite.focus({ preventScroll: true });
-  retour.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  retour.scrollIntoView({ block: "nearest", behavior: defilement() });
 }
 
 /* Après la réponse (partie ou entraînement) : fiche de la marque, à quoi sert
@@ -1033,7 +1040,7 @@ async function repondreEntrainement(choix, zonePropositions, carte) {
   ajouterSuiteReponse(zoneRetour, resultat, carte);
 
   suite.focus({ preventScroll: true });
-  retour.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  retour.scrollIntoView({ block: "nearest", behavior: defilement() });
 }
 
 async function afficherBilanEntrainement() {
@@ -2324,7 +2331,7 @@ function afficherPaginationAdmin(pages) {
   const aller = (numero) => {
     admin.page = numero;
     afficherAdmin();
-    document.querySelector(".table-admin").scrollIntoView({ block: "start", behavior: "smooth" });
+    document.querySelector(".table-admin").scrollIntoView({ block: "start", behavior: defilement() });
   };
   const bouton = (libelle, numero, desactive) => {
     const b = el("button", "btn btn-secondary", libelle);
