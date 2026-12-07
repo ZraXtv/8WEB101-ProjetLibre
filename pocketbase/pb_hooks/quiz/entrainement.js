@@ -12,7 +12,7 @@
    confondues) : « revient dans 6 questions » se compte sur ce numéro. */
 
 const ORDRE_MODES = ["logo", "modele", "piece", "terminologie"];
-const NIVEAU_DEPART = 2;
+const NIVEAU_DEPART = 1;
 const FENETRE = 8;            // dernières réponses regardées pour le niveau
 const MIN_REPONSES = 6;       // avant de pouvoir changer de niveau
 const SEUIL_MONTEE = 0.8;

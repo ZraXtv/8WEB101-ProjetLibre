@@ -26,7 +26,9 @@ const CONFUSIONS = {
   Piston: ["Bielle"],
   Bielle: ["Piston"],
 };
-const DIFFICULTES = { toutes: null, facile: 1, moyen: 2, difficile: 3 };
+// « impossible » : photos de modèles seulement, toutes difficultés (voir
+// quiz/impossible.js).
+const DIFFICULTES = { toutes: null, facile: 1, moyen: 2, difficile: 3, impossible: null };
 
 const NB_QUESTIONS = 10;
 const NB_PROPOSITIONS = 4;
@@ -257,7 +259,12 @@ function propositionsDe(qp) {
     fichier image (il contient souvent la marque). L'image passe par une
     adresse neutre, liée à la partie. */
 function questionPublique(question, qp, partie) {
+  const impossible = partie.getString("difficulte") === "impossible";
   return {
+    // Impossible : l'image servie n'est qu'un quart, montré une seconde, et
+    // la réponse s'écrit (pas de propositions).
+    impossible,
+    affichageMs: impossible ? 1000 : null,
     position: qp.getInt("position"),
     total: partie.getInt("nb_questions"),
     mode: question.getString("mode"),

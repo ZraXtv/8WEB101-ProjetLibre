@@ -291,6 +291,26 @@ pays d'abord, puis écarts propres au marché (Europe, Amérique, Asie), sinon
 la difficulté de base. Elle est figée au lancement de la partie et sert
 autant au filtre Facile / Moyen / Difficile qu'au barème.
 
+### Difficulté Impossible
+
+Une cinquième pastille sur l'accueil, avec une seule épreuve : les photos de
+modèles. On ne voit qu'**un quart de la photo** (haut-gauche, haut-droite,
+bas-gauche ou bas-droite, tiré au sort) **pendant une seconde**, puis on
+**écrit** sa réponse.
+
+- **Modèle trouvé : 100 × 3 points**, marque seule : 100 × 1, plus le bonus
+  de rapidité. Le modèle seul suffit (« 205 » vaut « Peugeot 205 »).
+- Majuscules, accents, espaces et tirets ne comptent pas, une lettre d'écart
+  est tolérée (jamais un chiffre : « 206 » n'est pas « 205 »), et les noms
+  courants des marques sont acceptés (VW, Mercedes, Alfa…). La vraie
+  écriture est affichée après la réponse, avec la photo entière et le quart
+  montré encadré.
+- Pendant la question, le serveur n'envoie **que le quart** : la photo
+  entière ne quitte pas le serveur avant la réponse. Les quarts sont préparés
+  à l'avance par `outils/decouper_quarts.py` (dans `donnees/images/quarts/`) ;
+  le relancer après avoir remplacé une photo.
+- La comparaison des réponses est dans `pb_hooks/quiz/impossible.js`.
+
 ### Badges
 
 Chaque marque du quiz des logos a son badge, visible sur la page
@@ -354,7 +374,7 @@ joueur, d'une séance à l'autre.
 - **La difficulté s'adapte**, épreuve par épreuve. Le niveau (facile,
   moyen, difficile) monte quand au moins 80 % des 8 dernières réponses
   sont justes, et descend à 50 % ou moins (après au moins 6 réponses au même
-  niveau). La première séance commence au niveau moyen.
+  niveau). La première séance commence au niveau facile.
 - **Les questions ratées reviennent** (répétition espacée) : 3 questions plus
   tard, puis 6, 12 et 24 à chaque bonne réponse. Après 4 réussites
   d'affilée, la question est apprise ; une erreur remet l'écart à 3. Une

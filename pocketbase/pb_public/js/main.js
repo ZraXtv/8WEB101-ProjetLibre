@@ -13,6 +13,8 @@ const DIFFICULTES = [
   ["facile", "Facile"],
   ["moyen", "Moyen"],
   ["difficile", "Difficile"],
+  // Photos de modèles seulement, un quart pendant une seconde, réponse écrite.
+  ["impossible", "Impossible"],
 ];
 
 /* Adresse du serveur PocketBase. Vide quand PocketBase sert lui-même le site
@@ -228,14 +230,23 @@ const INTRO_EPREUVES = {
   facile: "Quatre épreuves faciles",
   moyen: "Quatre épreuves de difficulté moyenne",
   difficile: "Quatre épreuves difficiles",
+  impossible: "Une épreuve impossible",
 };
+
+// Suite de la phrase d'accueil : Impossible ne montre que des photos de modèles.
+const SUITE_IMPOSSIBLE = " : un quart de photo pendant une seconde, et le nom du modèle à écrire.";
+let suiteNormale = null;
 
 function afficherIntroEpreuves() {
   const intro = document.getElementById("intro-epreuves");
   if (intro) intro.textContent = INTRO_EPREUVES[difficulteChoisie] || INTRO_EPREUVES.toutes;
+  const suite = document.getElementById("intro-suite");
+  if (!suite) return;
+  if (suiteNormale === null) suiteNormale = suite.textContent;
+  suite.textContent = difficulteChoisie === "impossible" ? SUITE_IMPOSSIBLE : suiteNormale;
 }
 
-function construireChoixDifficulte() {
+function construireChoixDifficulte(quandChange) {
   const zone = document.getElementById("choix-difficulte");
   if (!zone) return;
   afficherIntroEpreuves();
@@ -253,18 +264,22 @@ function construireChoixDifficulte() {
         autre.setAttribute("aria-pressed", String(DIFFICULTES[index][0] === cle));
       });
       afficherIntroEpreuves();
+      // Impossible n'a qu'une carte : les cartes changent avec la difficulté.
+      if (quandChange) quandChange();
     });
     return puce;
   }));
 }
 
 /* Partie classée (points, chrono, classement) ou entraînement libre. En
-   entraînement, la difficulté s'adapte toute seule : pas de choix de niveau. */
-const TYPES_JEU = [
-  ["partie", "Partie"],
-  ["entrainement", "Entraînement"],
-];
+   entraînement, la difficulté s'adapte toute seule : pas de choix de niveau.
+   Le choix se fait dans le menu « Jouer » : l'accueil pour une partie,
+   l'accueil avec ?type=entrainement pour l'entraînement. */
 let typeJeu = "partie";
+
+function typeJeuDeLAdresse() {
+  return new URLSearchParams(window.location.search).get("type") === "entrainement" ? "entrainement" : "partie";
+}
 
 function lancerEntrainement(modes) {
   window.location.href = `entrainement.html?modes=${encodeURIComponent(modes)}`;
@@ -282,44 +297,21 @@ function appliquerTypeJeu() {
   }
 }
 
-function construireChoixType(quandChange) {
-  const zone = document.getElementById("choix-type");
-  if (!zone) return;
-  zone.replaceChildren(...TYPES_JEU.map(([cle, libelle]) => {
-    const puce = el("button", "puce", libelle);
-    puce.type = "button";
-    puce.setAttribute("aria-pressed", String(cle === typeJeu));
-    puce.addEventListener("click", () => {
-      typeJeu = cle;
-      try {
-        localStorage.setItem("typeJeu", cle);
-      } catch { /* navigation privée */ }
-      zone.querySelectorAll(".puce").forEach((autre, index) => {
-        autre.setAttribute("aria-pressed", String(TYPES_JEU[index][0] === cle));
-      });
-      appliquerTypeJeu();
-      quandChange();
-    });
-    return puce;
-  }));
-  appliquerTypeJeu();
-}
-
 async function initAccueil() {
   const grille = document.getElementById("grille-modes");
   if (!grille) return;
 
   try {
     difficulteChoisie = localStorage.getItem("difficulte") || "toutes";
-    typeJeu = localStorage.getItem("typeJeu") || "partie";
   } catch { difficulteChoisie = "toutes"; }
   if (!DIFFICULTES.some(([cle]) => cle === difficulteChoisie)) difficulteChoisie = "toutes";
-  if (!TYPES_JEU.some(([cle]) => cle === typeJeu)) typeJeu = "partie";
-
-  construireChoixDifficulte();
-  document.getElementById("entrainement-tout")?.addEventListener("click", () => lancerEntrainement("toutes"));
+  typeJeu = typeJeuDeLAdresse();
+  appliquerTypeJeu();
 
   let modes = [];
+  construireChoixDifficulte(() => afficherCartesModes(grille, modes));
+  document.getElementById("entrainement-tout")?.addEventListener("click", () => lancerEntrainement("toutes"));
+
   try {
     modes = await api("/modes");
   } catch {
@@ -327,12 +319,46 @@ async function initAccueil() {
     return;
   }
 
-  construireChoixType(() => afficherCartesModes(grille, modes));
   afficherCartesModes(grille, modes);
+}
+
+/** Carte unique de la difficulté Impossible (photos de modèles). */
+function carteImpossible(infos) {
+  const item = el("li");
+  const carte = el("button", "carte-mode carte-impossible");
+  carte.type = "button";
+  carte.appendChild(el("span", "carte-mode-icone", "💀"));
+  carte.appendChild(el("h2", null, "Impossible"));
+  carte.appendChild(el("p", null,
+    "Un quart de photo pendant une seconde, puis écrivez le modèle. Le modèle rapporte ×3, la marque seule ×1."));
+  const pied = el("div", "carte-mode-pied");
+  const etiquettes = el("span", "etiquettes");
+  const pret = (infos?.questions || 0) >= 1;
+  etiquettes.appendChild(el("span", `etiquette ${pret ? "pret" : "vide"}`,
+    pret ? `${infos.questions} photos` : "bientôt disponible"));
+  const pastille = el("span", "etiquette coefficient", "×3");
+  pastille.title = "Points triplés pour le modèle (×1 pour la marque seule)";
+  etiquettes.appendChild(pastille);
+  pied.appendChild(etiquettes);
+  pied.appendChild(el("span", "carte-mode-jouer", pret ? "Jouer →" : ""));
+  carte.appendChild(pied);
+  carte.disabled = !pret;
+  carte.addEventListener("click", () => {
+    window.location.href = "jeu.html?mode=modele&difficulte=impossible";
+  });
+  item.appendChild(carte);
+  return item;
 }
 
 function afficherCartesModes(grille, modes) {
   const entrainement = typeJeu === "entrainement";
+  // Impossible : une seule épreuve, les photos de modèles.
+  const impossible = !entrainement && difficulteChoisie === "impossible";
+  grille.classList.toggle("grille-impossible", impossible);
+  if (impossible) {
+    grille.replaceChildren(carteImpossible(modes.find((m) => m.mode === "modele")));
+    return;
+  }
   grille.replaceChildren(...modes.map((infos) => {
     const details = MODES[infos.mode] || {};
     const item = el("li");
@@ -518,6 +544,10 @@ function construireCredit(credit) {
 }
 
 function afficherQuestion(question) {
+  if (question.impossible) {
+    afficherQuestionImpossible(question);
+    return;
+  }
   const zone = document.getElementById("zone-jeu");
   partie.verrou = false;
 
@@ -718,14 +748,170 @@ function ajouterSuiteReponse(zoneRetour, resultat, carte) {
   if (blocCredit) zoneRetour.appendChild(blocCredit);
 }
 
+/* Difficulté Impossible : le quart de photo s'affiche une seconde (comptée
+   à partir de son chargement), puis disparaît ; la réponse s'écrit. */
+function afficherQuestionImpossible(question) {
+  const zone = document.getElementById("zone-jeu");
+  partie.verrou = false;
+
+  const barre = el("div", "barre-jeu");
+  barre.appendChild(el("span", null, `Question ${question.position + 1} / ${question.total}`));
+  barre.appendChild(el("span", "score-actuel", `${partie.score} pts`));
+  const jauge = el("div", "jauge");
+  const remplissage = el("div", "jauge-remplissage");
+  remplissage.style.width = `${(question.position / question.total) * 100}%`;
+  jauge.appendChild(remplissage);
+
+  const carte = el("div", "carte-question disposition-jeu question-impossible");
+  carte.appendChild(el("p", "enonce", question.question));
+  carte.appendChild(el("p", "indice-question", "Le modèle seul suffit · la marque seule rapporte ×1"));
+
+  const corps = el("div", "corps-jeu");
+  const cadre = el("div", "cadre-image cadre-quart");
+  const image = el("img");
+  image.alt = "Quart de la photo à identifier";
+  const masque = el("div", "masque-quart", "?");
+  masque.setAttribute("aria-hidden", "true");
+  cadre.append(image, masque);
+  // La seconde ne commence qu'une fois le quart affiché : sur une connexion
+  // lente, le joueur ne doit pas la perdre pendant le chargement.
+  image.addEventListener("load", () => {
+    setTimeout(() => cadre.classList.add("cache"), question.affichageMs || 1000);
+  }, { once: true });
+  image.addEventListener("error", () => cadre.classList.add("cache"), { once: true });
+  image.src = `${SERVEUR}${question.image}`;
+  corps.appendChild(cadre);
+
+  const colonne = el("div", "colonne-reponses");
+  const formulaire = el("form", "reponse-ecrite");
+  const champ = el("input");
+  champ.type = "text";
+  champ.name = "reponse";
+  champ.autocomplete = "off";
+  champ.spellcheck = false;
+  champ.maxLength = 100;
+  champ.placeholder = "Marque et modèle, ou le modèle seul";
+  champ.setAttribute("aria-label", "Votre réponse");
+  const valider = el("button", "btn btn-primary", "Valider");
+  valider.type = "submit";
+  formulaire.append(champ, valider);
+  formulaire.addEventListener("submit", (evenement) => {
+    evenement.preventDefault();
+    repondreImpossible(champ.value, carte);
+  });
+  colonne.appendChild(formulaire);
+
+  const zoneRetour = el("div", "zone-retour avec-astuce");
+  zoneRetour.appendChild(el("p", "retour-attente", "Entrée pour valider. Majuscules, accents et tirets ne comptent pas."));
+  colonne.appendChild(zoneRetour);
+  corps.appendChild(colonne);
+  carte.appendChild(corps);
+  // Temps écoulé : ce qui a été tapé est envoyé (le serveur tranche).
+  carte.insertBefore(construireChrono(question.tempsLimiteMs, () => repondreImpossible(champ.value, carte)), carte.firstChild);
+  carte.dataset.credit = JSON.stringify(question.credit || {});
+
+  zone.replaceChildren(barre, jauge, carte);
+  window.scrollTo({ top: 0 });
+  champ.focus({ preventScroll: true });
+}
+
+async function repondreImpossible(saisie, carte) {
+  if (partie.verrou) return;
+  partie.verrou = true;
+  arreterChrono();
+  carte.querySelectorAll(".reponse-ecrite input, .reponse-ecrite button").forEach((e) => { e.disabled = true; });
+
+  let resultat;
+  try {
+    resultat = await api(`/parties/${partie.id}/reponse`, { method: "POST", body: JSON.stringify({ choix: saisie }) });
+  } catch (erreur) {
+    toast(erreur.message, "erreur");
+    carte.querySelectorAll(".reponse-ecrite input, .reponse-ecrite button").forEach((e) => { e.disabled = false; });
+    partie.verrou = false;
+    return;
+  }
+
+  const ecrit = String(saisie || "").trim();
+  const infos = resultat.impossible || {};
+  const trouve = infos.trouve || 0;
+  partie.score = resultat.score;
+  partie.bonnes = resultat.bonnesReponses;
+  jouerSon(trouve > 0 ? "bonne" : "mauvaise");
+  partie.historique.push({ reponse: resultat.bonneReponse, choix: ecrit, correcte: trouve === 2, trouve });
+  carte.querySelector(".chrono")?.classList.add("fige");
+
+  // La photo entière, enfin servie, avec le quart qui avait été montré.
+  const cadre = carte.querySelector(".cadre-quart");
+  if (cadre && infos.imageEntiere) {
+    const photo = el("div", `photo-entiere quart-${infos.quart}`);
+    const image = el("img");
+    image.alt = resultat.bonneReponse;
+    image.src = `${SERVEUR}${infos.imageEntiere}`;
+    photo.append(image, el("span", "repere-quart"));
+    cadre.classList.remove("cache");
+    cadre.replaceChildren(photo);
+  }
+
+  let message = `Raté — c'était ${resultat.bonneReponse}`;
+  if (trouve === 2) message = "Modèle trouvé !";
+  else if (trouve === 1) message = `Marque trouvée — c'était ${resultat.bonneReponse}`;
+  else if (resultat.tempsEcoule) message = `Temps écoulé — c'était ${resultat.bonneReponse}`;
+
+  const retour = el("div", "retour-reponse");
+  retour.appendChild(el("span", `retour-texte ${trouve === 2 ? "gagne" : trouve === 1 ? "partiel" : "perdu"}`, message));
+  if (trouve > 0) {
+    const secondes = (resultat.dureeMs / 1000).toFixed(1).replace(".", ",");
+    const points = el("span", "retour-points", `+${resultat.points} pts`);
+    points.appendChild(el("span", "retour-bonus",
+      ` ${trouve === 2 ? "modèle ×3" : "marque ×1"}, dont +${resultat.bonusRapidite} rapidité (${secondes} s)`));
+    retour.appendChild(points);
+    // Majuscules, accents et petites fautes ne coûtent rien : on montre
+    // simplement la vraie écriture.
+    if (ecrit !== resultat.bonneReponse) {
+      retour.appendChild(el("span", "retour-ecriture", `Écriture exacte : ${resultat.bonneReponse}`));
+    }
+  } else if (ecrit) {
+    retour.appendChild(el("span", "retour-ecriture", `Vous avez écrit : « ${ecrit} »`));
+  }
+
+  const boutons = el("div", "retour-actions");
+  const suite = el("button", "btn btn-primary btn-suite", resultat.terminee ? "Voir le résultat" : "Question suivante");
+  suite.type = "button";
+  suite.addEventListener("click", async () => {
+    if (resultat.terminee) {
+      afficherResultat();
+      return;
+    }
+    suite.disabled = true;
+    try {
+      const { question } = await api(`/parties/${partie.id}/question`, { method: "POST" });
+      afficherQuestion(question);
+    } catch (erreur) {
+      toast(erreur.message, "erreur");
+      suite.disabled = false;
+    }
+  });
+  boutons.appendChild(suite);
+  retour.appendChild(boutons);
+
+  const zoneRetour = carte.querySelector(".zone-retour") || carte;
+  zoneRetour.querySelector(".retour-attente")?.remove();
+  zoneRetour.appendChild(retour);
+  ajouterSuiteReponse(zoneRetour, resultat, carte);
+  suite.focus({ preventScroll: true });
+  retour.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
 /* Récapitulatif de fin : chaque question avec la bonne réponse et, en cas
    d'erreur, ce qui avait été choisi et le lien pour réviser la pièce. */
 function construireRecapitulatif() {
   if (!partie.historique.length) return null;
   const liste = el("ol", "recap");
   partie.historique.forEach((ligne) => {
-    const item = el("li", `recap-ligne ${ligne.correcte ? "gagne" : "perdu"}`);
-    item.appendChild(el("span", "recap-marque", ligne.correcte ? "✓" : "✗"));
+    // Impossible : la marque seule vaut une demi-réussite (½).
+    const partielle = !ligne.correcte && ligne.trouve === 1;
+    const item = el("li", `recap-ligne ${ligne.correcte ? "gagne" : partielle ? "partiel" : "perdu"}`);
+    item.appendChild(el("span", "recap-marque", ligne.correcte ? "✓" : partielle ? "½" : "✗"));
     const texte = el("span", "recap-texte");
     texte.appendChild(el("strong", null, ligne.reponse));
     if (!ligne.correcte) {
@@ -2867,7 +3053,7 @@ function chargerFichierSupra(contexte) {
 
 /** Joue l'enregistrement pendant la traversée, de gauche à droite, avec un
     fondu de sortie. */
-function jouerFichierSupra(contexte, tampon, t0) {
+function jouerFichierSupra(contexte, tampon, t0, sortieGenerale = contexte.destination) {
   const traversee = SON_SUPRA.sortie;
   const duree = Math.min(tampon.duration - FICHIER_SUPRA.debutS, traversee + 1.2);
   const source = contexte.createBufferSource();
@@ -2881,7 +3067,7 @@ function jouerFichierSupra(contexte, tampon, t0) {
     panoramique.pan.setValueAtTime(-0.8, t0);
     panoramique.pan.linearRampToValueAtTime(0.8, t0 + traversee);
   }
-  source.connect(volume).connect(panoramique).connect(contexte.destination);
+  source.connect(volume).connect(panoramique).connect(sortieGenerale);
   source.start(t0, FICHIER_SUPRA.debutS, duree);
 }
 
@@ -3016,13 +3202,12 @@ function jouerBruitsSupra(contexte, t0, sortie) {
 /** Grosse flamme à l'échappement à chaque pétarade (avec ou sans son). */
 function programmerDetonations(entete) {
   const echappement = entete.querySelector(".voiture-echappement");
-  if (!echappement) return;
-  for (const instant of SON_SUPRA.petarades) {
-    setTimeout(() => {
-      echappement.classList.add("detonation");
-      setTimeout(() => echappement.classList.remove("detonation"), 90);
-    }, instant * 1000);
-  }
+  if (!echappement) return () => {};
+  const minuteries = SON_SUPRA.petarades.map((instant) => setTimeout(() => {
+    echappement.classList.add("detonation");
+    setTimeout(() => echappement.classList.remove("detonation"), 90);
+  }, instant * 1000));
+  return () => minuteries.forEach(clearTimeout);
 }
 
 /** Courbe de saturation (plus « k » est grand, plus le son est rugueux). */
@@ -3120,7 +3305,7 @@ function genererMoteurSupra(contexte) {
 /** Moteur 6 cylindres en ligne turbo qui traverse de gauche à droite.
     Fréquence d'allumage = régime / 20 (3 explosions par tour). Renvoie le
     nœud de sortie (panoramique), pour y brancher les autres bruits. */
-function jouerMoteurSupra(contexte, t0) {
+function jouerMoteurSupra(contexte, t0, sortieGenerale = contexte.destination) {
   const { rupteur, lancement, sortie, fin } = SON_SUPRA;
 
   // Sortie : volume général, puis position gauche-droite qui suit la voiture
@@ -3132,7 +3317,7 @@ function jouerMoteurSupra(contexte, t0) {
     panoramique.pan.linearRampToValueAtTime(-0.55, t0 + lancement);
     panoramique.pan.linearRampToValueAtTime(0.9, t0 + sortie);
   }
-  panoramique.connect(contexte.destination);
+  panoramique.connect(sortieGenerale);
 
   const volume = contexte.createGain();
   volume.gain.setValueAtTime(0.0001, t0);
@@ -3224,7 +3409,7 @@ function jouerMoteurSupra(contexte, t0) {
 /** Écho de tunnel : réponse impulsionnelle générée (échos nets sur les
     parois entre 25 et 110 ms, puis traîne qui décroît en ~1,6 s), passée
     dans une réverbération par convolution. Renvoie l'entrée de l'écho. */
-function creerEchoTunnel(contexte) {
+function creerEchoTunnel(contexte, sortieGenerale = contexte.destination) {
   const taux = contexte.sampleRate;
   const duree = 1.8;
   const reponse = contexte.createBuffer(2, Math.ceil(taux * duree), taux);
@@ -3247,26 +3432,49 @@ function creerEchoTunnel(contexte) {
   sourdine.frequency.value = 3500;
   const dosage = contexte.createGain();
   dosage.gain.value = SON_SUPRA.echoTunnel;
-  convolution.connect(sourdine).connect(dosage).connect(contexte.destination);
+  convolution.connect(sourdine).connect(dosage).connect(sortieGenerale);
   return convolution;
 }
 
 /** Fait rugir la voiture, si le son est déverrouillé. */
-async function jouerSonSupra() {
-  // Respecte le bouton « Couper le son » de la barre de navigation.
-  if (sonCoupe()) return;
-  const contexte = contexteAudioPret();
-  if (!contexte) return;
-  // Le fichier est déjà chargé depuis le premier clic : pas d'attente ici.
-  const tampon = await chargerFichierSupra(contexte);
-  const t0 = contexte.currentTime + 0.02;
-  if (tampon) {
-    jouerFichierSupra(contexte, tampon, t0);
-    return;
-  }
-  const sortie = jouerMoteurSupra(contexte, t0);
-  jouerBruitsSupra(contexte, t0, sortie);
-  if (SON_SUPRA.echoTunnel > 0) sortie.connect(creerEchoTunnel(contexte));
+/** Fait rugir la voiture. Tout le son du passage passe par un volume
+    général : la fonction renvoyée l'éteint en fondu (souris qui quitte le
+    logo pendant l'animation), même si le son n'a pas encore démarré. */
+function jouerSonSupra() {
+  let coupe = false;
+  let couper = () => { coupe = true; };
+  (async () => {
+    // Respecte le bouton « Couper le son » de la barre de navigation.
+    if (sonCoupe()) return;
+    const contexte = contexteAudioPret();
+    if (!contexte) return;
+    // Le fichier est déjà chargé depuis le premier clic : pas d'attente ici.
+    const tampon = await chargerFichierSupra(contexte);
+    if (coupe) return; // la souris est partie pendant le chargement
+    const sortieGenerale = contexte.createGain();
+    sortieGenerale.connect(contexte.destination);
+    couper = () => fondreAuSilence(contexte, sortieGenerale);
+    const t0 = contexte.currentTime + 0.02;
+    if (tampon) {
+      jouerFichierSupra(contexte, tampon, t0, sortieGenerale);
+      return;
+    }
+    const sortie = jouerMoteurSupra(contexte, t0, sortieGenerale);
+    jouerBruitsSupra(contexte, t0, sortie);
+    if (SON_SUPRA.echoTunnel > 0) sortie.connect(creerEchoTunnel(contexte, sortieGenerale));
+  })();
+  return () => couper();
+}
+
+/** Fondu vers le silence en ~0,6 s, puis le passage est débranché : les
+    sons programmés pour plus tard ne s'entendent plus. */
+function fondreAuSilence(contexte, sortieGenerale) {
+  const maintenant = contexte.currentTime;
+  const volume = sortieGenerale.gain;
+  volume.cancelScheduledValues(maintenant);
+  volume.setValueAtTime(volume.value, maintenant);
+  volume.setTargetAtTime(0, maintenant, 0.15); // ~95 % du chemin en 0,45 s
+  setTimeout(() => sortieGenerale.disconnect(), 900);
 }
 
 /** Rangée de flammes au bas de l'en-tête, créée au premier embrasement.
@@ -3357,6 +3565,8 @@ function initLogoEnFeu() {
   let montee = null;
   let allumage = null;
   let arreterVoiture = () => {};
+  let arreterSon = () => {};
+  let arreterDetonations = () => {};
 
   logo.addEventListener("pointerenter", (evenement) => {
     if (evenement.pointerType !== "mouse") return;
@@ -3366,8 +3576,8 @@ function initLogoEnFeu() {
       programmerBraises(creerFlammes(entete));
       entete.classList.add("en-feu");
       arreterVoiture = animerVoiture(entete);
-      jouerSonSupra();
-      programmerDetonations(entete);
+      arreterSon = jouerSonSupra();
+      arreterDetonations = programmerDetonations(entete);
     }, EASTER_EGG.allumageMs);
   });
 
@@ -3377,7 +3587,44 @@ function initLogoEnFeu() {
     logo.classList.remove("regime-monte", "rupteur");
     entete.classList.remove("en-feu");
     arreterVoiture();
+    // Le son s'éteint en fondu au lieu de continuer jusqu'au bout.
+    arreterSon();
+    arreterDetonations();
+    arreterSon = () => {};
+    arreterDetonations = () => {};
   });
+}
+
+/* Menu « Jouer » : au survol (ou au clavier), deux choix, partie normale ou
+   entraînement. Créé ici plutôt que dans chaque page HTML, comme le bouton
+   du son. Sur mobile, les deux choix sont affichés sous « Jouer ». */
+function initMenuJouer() {
+  const jouer = [...document.querySelectorAll(".nav-links > li > a")]
+    .find((lien) => /(^|\/)index\.html$/.test(lien.getAttribute("href") || ""));
+  if (!jouer) return;
+  const base = jouer.getAttribute("href"); // « index.html » ou « /index.html » (page 404)
+  const ici = window.location.pathname.split("/").pop() || "index.html";
+  const enEntrainement = ici === "entrainement.html" || (ici === "index.html" && typeJeuDeLAdresse() === "entrainement");
+  const enJeu = jouer.getAttribute("aria-current") === "page";
+
+  const sousMenu = el("ul", "sous-menu");
+  sousMenu.setAttribute("aria-label", "Jouer");
+  for (const [libelle, adresse, actif] of [
+    ["Partie normale", base, enJeu && !enEntrainement],
+    // Adresse du dossier, pas « index.html » : PocketBase redirige
+    // index.html vers « / » et perd les paramètres au passage.
+    ["Entraînement", `${base.replace("index.html", "") || "./"}?type=entrainement`, enEntrainement],
+  ]) {
+    const item = el("li");
+    const lien = el("a", null, libelle);
+    lien.href = adresse;
+    if (actif) lien.setAttribute("aria-current", "page");
+    item.appendChild(lien);
+    sousMenu.appendChild(item);
+  }
+  jouer.setAttribute("aria-haspopup", "true");
+  jouer.parentElement.classList.add("avec-sous-menu");
+  jouer.parentElement.appendChild(sousMenu);
 }
 
 function initTheme() {
@@ -3461,6 +3708,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initTheme();
   afficherMessageDiffere();
   initMenuMobile();
+  initMenuJouer();
   initLogoEnFeu();
 
   // La session part en parallèle du contenu : l'attendre avant de demander la
