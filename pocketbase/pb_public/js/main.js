@@ -1122,8 +1122,19 @@ async function chargerClassement() {
   const table = el("table", "table-classement");
   const entete = el("thead");
   const ligneEntete = el("tr");
-  [["", ""], ["Joueur", ""], ["Meilleur score", ""], ["Parties", "col-secondaire"], ["Bonnes réponses", "col-secondaire"]]
-    .forEach(([titre, classe]) => ligneEntete.appendChild(el("th", classe || null, titre)));
+  // Le rang n'a pas de libellé visible (les pastilles 1, 2, 3 suffisent à
+  // l'œil), mais un lecteur d'écran doit pouvoir nommer la colonne.
+  [["Rang", "visuellement-cache"], ["Joueur", ""], ["Meilleur score", ""], ["Parties", "col-secondaire"], ["Bonnes réponses", "col-secondaire"]]
+    .forEach(([titre, classe]) => {
+      const th = el("th", null);
+      th.scope = "col";
+      if (classe === "visuellement-cache") th.appendChild(el("span", classe, titre));
+      else {
+        if (classe) th.className = classe;
+        th.textContent = titre;
+      }
+      ligneEntete.appendChild(th);
+    });
   entete.appendChild(ligneEntete);
   table.appendChild(entete);
 
