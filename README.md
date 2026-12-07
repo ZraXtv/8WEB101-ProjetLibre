@@ -189,8 +189,17 @@ terme parmi quatre (cylindrée, couple, sous-virage, empattement…). Elle ne
 rapporte **aucun point**, même sur une bonne réponse : c'est pour apprendre
 le vocabulaire. Ses parties n'entrent ni dans le classement ni dans la
 courbe de progression ; le résultat final se lit en bonnes réponses (7 / 10).
-Les 34 termes sont dans `donnees/terminologie.json` (`reponse`,
-`definition`, `difficulte`), chargés par la migration `1790000013`.
+
+Comme pour les pièces, chaque terme a un **indice**, sa famille
+(« Suralimentation », « Types de carrosserie »… douze en tout, sans jamais
+reprendre un mot d'une réponse), et les mauvaises réponses sont tirées
+d'abord dans cette famille, pour que l'indice ne suffise pas. Après la
+réponse, un encadré « Le saviez-vous » donne un exemple ou une précision.
+
+Les 70 termes sont dans `donnees/terminologie.json` (`reponse`,
+`definition`, `difficulte`, `indice`, `explication`), chargés par les
+migrations `1790000013` et `1790000017` (termes), `1790000019` (familles)
+et `1790000020` (explications).
 
 ### Sons
 
