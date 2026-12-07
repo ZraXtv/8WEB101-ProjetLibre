@@ -3713,6 +3713,7 @@ function jouerChargeTurbo(contexte, t0, sortie, dureeS = CHARGE_TURBO.dureeS) {
 const FICHIER_TURBO = {
   chemin: "assets/sons/turbo.mp3",
   pschittS: 1.68, // instant du « pschitt » dans le fichier
+  volume: 0.45,   // le fichier est normalisé fort : on le baisse (~ -7 dB)
 };
 
 /** Décode le fichier une fois (audioFeu.turbo) ; null s'il manque ou si le
@@ -3731,7 +3732,9 @@ function jouerFichierTurbo(contexte, tampon, t0, sortie) {
   const arrivee = (EASTER_EGG.allumageMs - EASTER_EGG.attenteMs) / 1000;
   const source = contexte.createBufferSource();
   source.buffer = tampon;
-  source.connect(sortie);
+  const volume = contexte.createGain();
+  volume.gain.value = FICHIER_TURBO.volume;
+  source.connect(volume).connect(sortie);
   source.start(t0 + Math.max(0, arrivee - FICHIER_TURBO.pschittS));
 }
 
