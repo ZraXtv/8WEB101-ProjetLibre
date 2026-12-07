@@ -286,8 +286,13 @@ function questionPublique(question, qp, partie) {
     tempsLimiteMs: DUREE_MAX_QUESTION_MS,
     // Zoom : nombre de niveaux et durée de chaque palier, pour l'affichage
     // (le serveur reste seul juge du niveau atteint).
-    zoom: partie.getString("mode") === "zoom" ? (({ niveaux, paliersMs, points }) => ({ niveaux, paliersMs, points }))(
-      require(`${__hooks}/quiz/zoom.js`).ZOOM) : null,
+    zoom: partie.getString("mode") === "zoom" ? (() => {
+      const zoom = require(`${__hooks}/quiz/zoom.js`);
+      const { niveaux, paliersMs, points } = zoom.ZOOM;
+      // Cadrages de l'image, pour un recul continu d'une image à l'autre :
+      // de la géométrie seulement, rien qui trahisse la réponse.
+      return { niveaux, paliersMs, points, cadres: zoom.cadresDe(question) };
+    })() : null,
     // Pas de crédit ici : l'auteur d'un logo est souvent la marque elle-même
     // (« Koenigsegg Automotive AB ») et le lien contient le nom du fichier.
     // Il part avec la correction (creditDe).

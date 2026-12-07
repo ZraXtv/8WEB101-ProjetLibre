@@ -22,6 +22,22 @@ function cheminGrosPlan(question, niveau) {
   return `donnees/images/zoom/${question.getString("mode")}/${question.getString("fichier")}-${niveau}.jpg`;
 }
 
+/* Position des cadrages de chaque image (outils/decouper_zoom.py) : niveau 0
+   (départ du recul) à 3, en fractions de l'image. Lu une fois puis gardé en
+   mémoire par PocketBase (store), plutôt que relu à chaque question. */
+function cadresDe(question) {
+  let tous = $app.store().get("zoom_cadres");
+  if (!tous) {
+    try {
+      tous = JSON.parse(toString($os.readFile("donnees/images/zoom/cadres.json")));
+    } catch (_) {
+      tous = {};
+    }
+    $app.store().set("zoom_cadres", tous);
+  }
+  return tous[`${question.getString("mode")}/${question.getString("fichier")}`] || null;
+}
+
 function aDesGrosPlans(question) {
   if (!question.getString("fichier")) return false;
   try {
@@ -86,4 +102,4 @@ function nombreJouables(app) {
   return total;
 }
 
-module.exports = { ZOOM, niveauAtteint, cheminGrosPlan, aDesGrosPlans, preparerTirageZoom, tirerMelange, nombreJouables };
+module.exports = { ZOOM, niveauAtteint, cadresDe, cheminGrosPlan, aDesGrosPlans, preparerTirageZoom, tirerMelange, nombreJouables };
