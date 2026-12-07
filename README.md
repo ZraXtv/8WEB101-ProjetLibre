@@ -30,6 +30,12 @@ photo sont dans `donnees/modeles.json` et s'affichent sous l'image pendant
 le jeu. Quand un texte de la photo donnait la réponse (badge « M3 » ou
 « GT-R », affichette de vente), il a été flouté, ce que le crédit signale.
 
+Le bruit de turbo (`pb_public/assets/sons/turbo.mp3`) est un extrait de
+[*Peugeot 406 Turbo (turbocharged, HKS blow-off valve) - engine and exhaust
+sound*](https://commons.wikimedia.org/wiki/File:Peugeot_406_Turbo_(turbocharged,_HKS_blow-off_valve)_-_engine_and_exhaust_sound_(YouTube_kx0Tvu4_K04).opus),
+par nick7100 (YouTube), sous licence CC BY 3.0 : 2,7 s, ramenées en mono
+et au même volume que les autres sons.
+
 ```bash
 cd pocketbase
 cp .env.example .env     # puis renseigner ADMIN_EMAIL et ADMIN_PASSWORD
