@@ -96,17 +96,23 @@ pocketbase/
 │   ├── 1790000005_photos_pieces.js     photos Wikimedia Commons des pièces
 │   ├── 1790000006_recadrage_photos.js  photos des pièces recadrées
 │   ├── 1790000012_infos_logos.js       fiche des marques (fondation, pays, sigle)
-│   └── 1790000013_terminologie.js      épreuve Terminologie (34 termes)
+│   ├── 1790000013_terminologie.js      épreuve Terminologie
+│   ├── …                               entraînement, Impossible, terminologie, limites
+│   └── 1790000022_zoom.js              épreuve Zoom
 ├── pb_hooks/           logique côté serveur
 │   ├── quiz.pb.js          API du jeu (/api/quiz/…)
 │   ├── entrainement.pb.js  API du mode entraînement (/api/quiz/entrainement…)
 │   ├── securite.pb.js      politique de mots de passe, en-têtes HTTP
+│   ├── nettoyage.pb.js     suppression des parties abandonnées
 │   └── quiz/               modules partagés (regions.js : difficulté par région,
-│                           entrainement.js : alternance, niveaux, révisions)
+│                           entrainement.js : alternance, niveaux, révisions,
+│                           zoom.js : épreuve Zoom)
 ├── pb_public/          le site : pages, CSS, JS, polices, explorateur 3D
 ├── donnees/            questions de départ et leurs images (non publiques)
 ├── outils/simplifier.mjs   allègement des modèles 3D (voir pb_public/anatomie/README.md)
 ├── outils/importer_modeles.py  import des modèles de voitures (Wikidata, Commons)
+├── outils/decouper_zoom.py     gros plans de l'épreuve Zoom
+├── tests/              tests automatisés (node --test "tests/*.test.mjs")
 ├── demarrer.sh / demarrer.ps1, Dockerfile, docker-compose.yml
 ├── .env.example        réglages propres à chaque machine
 ├── VERSION             version de PocketBase utilisée
@@ -181,6 +187,38 @@ Commons, la placer dans `donnees/images/pieces/`, ajouter l'entrée dans
 `donnees/questions.json` (avec licence, auteur, source, `anatomie`, `indice`
 et `explication`), puis la charger dans la base (nouvelle migration, ou
 tableau de bord).
+
+### L'épreuve Zoom
+
+L'image commence par un **gros plan** sur un détail (le cheval de Ferrari,
+le moyeu d'une jante, la calandre d'une voiture) et s'élargit toutes les
+5 secondes, en quatre niveaux, jusqu'à l'image entière. Une bonne réponse
+rapporte **400 points au gros plan**, puis 300, 200 et 100 : il faut
+choisir entre répondre tôt et attendre de mieux voir.
+
+- Les questions mélangent logos, pièces et modèles faciles (415 images),
+  à tour de rôle ; les mauvaises réponses viennent de la même épreuve.
+- Les gros plans sont préparés par `outils/decouper_zoom.py` dans
+  `donnees/images/zoom/<épreuve>/` : le script cherche la zone la plus
+  riche en détails (là où les contours sont les plus marqués) et y centre
+  trois cadrages emboîtés (28, 48 et 72 % de l'image).
+- Anti-triche : le serveur ne sert un niveau qu'une fois son palier atteint,
+  d'après l'heure d'envoi de la question (403 avant), et le niveau qui
+  fait le barème est calculé à partir du temps qu'il a mesuré lui-même.
+- Tests : `tests/zoom.test.mjs`.
+
+### Tests automatisés
+
+Avec le lanceur intégré à Node (rien à installer), contre un serveur lancé :
+
+```
+cd pocketbase
+node --test "tests/*.test.mjs"
+```
+
+`TEST_URL` (par défaut `http://127.0.0.1:8090`) et `TEST_DB` (par défaut
+`pb_data/data.db`, lue sans être modifiée pour connaître les bonnes
+réponses) permettent de viser un autre serveur.
 
 ### L'épreuve Terminologie
 
