@@ -270,7 +270,9 @@ Chaque réponse validée joue un petit son : deux notes qui montent pour une
 bonne réponse, deux notes graves pour une erreur ou un temps écoulé. Ils
 sont synthétisés par le navigateur (Web Audio), sans fichier audio. Le
 bouton 🔊 / 🔇 à côté du mode sombre les coupe ; le réglage est gardé dans
-le navigateur.
+le navigateur. Les navigateurs bloquent tout son avant le premier clic ou
+la première touche sur la page : d'ici là le bouton affiche 🔈 (« son en
+attente »), et un clic dessus active le son au lieu de le couper.
 
 ### Fiche des marques
 
