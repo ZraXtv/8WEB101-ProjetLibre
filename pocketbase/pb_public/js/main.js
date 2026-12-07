@@ -2983,18 +2983,32 @@ function initSon() {
   bouton.type = "button";
   bouton.id = "bascule-son";
 
+  // Les navigateurs bloquent le son jusqu'au premier clic ou à la première
+  // touche sur la page (survoler ne compte pas). D'ici là, le son n'est pas
+  // coupé mais « en attente » : l'icône le dit, au lieu d'afficher 🔊.
+  const enAttente = () => !sonCoupe() && !contexteAudioPret();
+
   const afficher = () => {
     const coupe = sonCoupe();
-    bouton.textContent = coupe ? "🔇" : "🔊";
+    bouton.textContent = coupe ? "🔇" : enAttente() ? "🔈" : "🔊";
     // Libellé fixe, état dans aria-pressed : un lecteur d'écran annonce
     // « Couper le son, bouton enfoncé » quand le son est coupé. Changer aussi
     // le libellé donnait des annonces contradictoires.
     bouton.setAttribute("aria-pressed", String(coupe));
     bouton.setAttribute("aria-label", "Couper le son");
-    bouton.title = coupe ? "Son coupé" : "Son activé";
+    bouton.title = coupe ? "Son coupé"
+      : enAttente() ? "Son en attente : cliquez pour l'activer" : "Son activé";
+    bouton.dataset.attente = String(enAttente());
   };
 
   bouton.addEventListener("click", () => {
+    // En attente : ce clic débloque le son (écouteur du document, avant
+    // celui-ci) ; il ne doit pas le couper en plus.
+    if (bouton.dataset.attente === "true") {
+      jouerSon("bonne");
+      afficher();
+      return;
+    }
     const coupe = !sonCoupe();
     try {
       if (coupe) localStorage.setItem("son", "coupe");
@@ -3005,6 +3019,8 @@ function initSon() {
     if (!coupe) jouerSon("bonne");
   });
 
+  initAudioFeu(); // déjà fait par le logo, sans double écoute
+  document.addEventListener("son-deverrouille", afficher);
   afficher();
   theme.before(bouton);
 }
@@ -3139,7 +3155,12 @@ const audioFeu = { contexte: null };
 function deverrouillerAudio() {
   const Contexte = window.AudioContext || window.webkitAudioContext;
   if (!Contexte) return;
-  if (!audioFeu.contexte) audioFeu.contexte = new Contexte();
+  if (!audioFeu.contexte) {
+    audioFeu.contexte = new Contexte();
+    // Le bouton du son passe de « en attente » à « activé ».
+    audioFeu.contexte.addEventListener("statechange",
+      () => document.dispatchEvent(new Event("son-deverrouille")));
+  }
   if (audioFeu.contexte.state === "suspended") audioFeu.contexte.resume().catch(() => {});
   chargerFichierSupra(audioFeu.contexte);
   chargerCoupsDeFeu(audioFeu.contexte);
