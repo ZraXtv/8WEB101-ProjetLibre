@@ -3693,7 +3693,9 @@ function jouerChargeTurbo(contexte, t0, sortie, dureeS = CHARGE_TURBO.dureeS) {
   // À l'arrivée de la voiture, la charge s'efface en 0,2 s sous le son du
   // passage, au lieu de s'arrêter net (clic).
   const fin = t0 + dureeS;
-  for (const volume of [volumeSon, volumeAir, volumeMoteur]) volume.gain.setTargetAtTime(0, fin, 0.06);
+  // (Le fondu commence juste après la courbe : à l'instant exact, le
+  // navigateur refuse, les deux se chevauchent.)
+  for (const volume of [volumeSon, volumeAir, volumeMoteur]) volume.gain.setTargetAtTime(0, fin + 0.005, 0.06);
   for (const source of [son, vibrato, air, moteur]) {
     source.start(t0);
     source.stop(fin + 0.4);
