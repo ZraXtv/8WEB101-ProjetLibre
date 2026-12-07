@@ -3610,6 +3610,79 @@ function jouerSonSupra() {
   return () => couper();
 }
 
+/* ---- Turbo qui se charge pendant que l'aiguille monte ----
+   Entre le début du survol et l'arrivée de la voiture, l'aiguille du
+   compteur monte pendant 4,4 s sans un bruit. Le turbo se charge pendant
+   ce temps : un sifflement de plus en plus aigu et un souffle d'air, qui
+   suivent la courbe de l'aiguille (elle accélère de plus en plus, comme le
+   turbo qui prend de la pression). */
+const CHARGE_TURBO = {
+  // Mêmes valeurs que la transition CSS de l'aiguille (.logo.regime-monte).
+  dureeS: 4.4,
+  courbe: [0.55, 0, 0.9, 0.6],
+  sifflement: [900, 4200],   // Hz, du début à la fin de la charge
+  souffle: [500, 3400],      // Hz, bande du souffle d'air
+};
+
+/** Courbe de Bézier CSS (x1, y1, x2, y2) échantillonnée en n points : pour
+    chaque instant (x de 0 à 1), l'avancement y. Même calcul que le
+    navigateur pour cubic-bezier(), par dichotomie sur x. */
+function echantillonnerBezier([x1, y1, x2, y2], n) {
+  const coord = (a, b, u) => 3 * a * u * (1 - u) ** 2 + 3 * b * u * u * (1 - u) + u ** 3;
+  return Array.from({ length: n }, (_, i) => {
+    const x = i / (n - 1);
+    let bas = 0, haut = 1;
+    for (let k = 0; k < 30; k++) {
+      const milieu = (bas + haut) / 2;
+      if (coord(x1, x2, milieu) < x) bas = milieu; else haut = milieu;
+    }
+    return coord(y1, y2, (bas + haut) / 2);
+  });
+}
+
+/** Valeur qui suit la courbe de l'aiguille entre debut et fin, de t0 à
+    t0 + dureeS. */
+function suivreAiguille(parametre, debut, fin, t0, dureeS) {
+  const courbe = echantillonnerBezier(CHARGE_TURBO.courbe, 64).map((y) => debut + (fin - debut) * y);
+  parametre.setValueAtTime(debut, t0);
+  parametre.setValueCurveAtTime(Float32Array.from(courbe), t0, dureeS);
+}
+
+/** Joue la charge du turbo sur « sortie », de t0 à t0 + dureeS. */
+function jouerChargeTurbo(contexte, t0, sortie, dureeS = CHARGE_TURBO.dureeS) {
+  const { sifflement, souffle } = CHARGE_TURBO;
+
+  // Sifflement : un son pur qui monte, discret, avec un léger vibrato (les
+  // aubes de la turbine ne tournent jamais parfaitement rond).
+  const son = contexte.createOscillator();
+  son.type = "sine";
+  suivreAiguille(son.frequency, sifflement[0], sifflement[1], t0, dureeS);
+  const vibrato = contexte.createOscillator();
+  vibrato.frequency.value = 7;
+  const ampleurVibrato = contexte.createGain();
+  ampleurVibrato.gain.value = 12;
+  vibrato.connect(ampleurVibrato).connect(son.frequency);
+  const volumeSon = contexte.createGain();
+  suivreAiguille(volumeSon.gain, 0.0001, 0.045, t0, dureeS);
+  son.connect(volumeSon).connect(sortie);
+
+  // Souffle : du bruit blanc dans une bande étroite qui monte aussi, de plus
+  // en plus fort (l'air aspiré par le turbo).
+  const air = bruitBlanc(contexte, dureeS + 0.1);
+  const bande = contexte.createBiquadFilter();
+  bande.type = "bandpass";
+  bande.Q.value = 9;
+  suivreAiguille(bande.frequency, souffle[0], souffle[1], t0, dureeS);
+  const volumeAir = contexte.createGain();
+  suivreAiguille(volumeAir.gain, 0.0001, 0.11, t0, dureeS);
+  air.connect(bande).connect(volumeAir).connect(sortie);
+
+  for (const source of [son, vibrato, air]) {
+    source.start(t0);
+    source.stop(t0 + dureeS + 0.05);
+  }
+}
+
 /** Fondu vers le silence en ~0,6 s, puis le passage est débranché : les
     sons programmés pour plus tard ne s'entendent plus. */
 function fondreAuSilence(contexte, sortieGenerale) {
