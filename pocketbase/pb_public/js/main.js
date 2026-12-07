@@ -3705,6 +3705,18 @@ function jouerChargeTurbo(contexte, t0, sortie, dureeS = CHARGE_TURBO.dureeS) {
   }
 }
 
+/** Lance la charge du turbo, si le son est permis et déverrouillé. La
+    fonction renvoyée l'éteint en fondu (souris qui quitte le logo). */
+function chargerTurbo() {
+  if (sonCoupe()) return () => {};
+  const contexte = contexteAudioPret();
+  if (!contexte) return () => {};
+  const sortieGenerale = contexte.createGain();
+  sortieGenerale.connect(contexte.destination);
+  jouerChargeTurbo(contexte, contexte.currentTime + 0.02, sortieGenerale);
+  return () => fondreAuSilence(contexte, sortieGenerale);
+}
+
 /** Fondu vers le silence en ~0,6 s, puis le passage est débranché : les
     sons programmés pour plus tard ne s'entendent plus. */
 function fondreAuSilence(contexte, sortieGenerale) {
@@ -3805,11 +3817,16 @@ function initLogoEnFeu() {
   let allumage = null;
   let arreterVoiture = () => {};
   let arreterSon = () => {};
+  let arreterTurbo = () => {};
   let arreterDetonations = () => {};
 
   logo.addEventListener("pointerenter", (evenement) => {
     if (evenement.pointerType !== "mouse") return;
-    montee = setTimeout(() => logo.classList.add("regime-monte"), EASTER_EGG.attenteMs);
+    montee = setTimeout(() => {
+      logo.classList.add("regime-monte");
+      // Le turbo se charge pendant que l'aiguille monte.
+      arreterTurbo = chargerTurbo();
+    }, EASTER_EGG.attenteMs);
     allumage = setTimeout(() => {
       logo.classList.add("rupteur");
       programmerBraises(creerFlammes(entete));
@@ -3828,8 +3845,10 @@ function initLogoEnFeu() {
     arreterVoiture();
     // Le son s'éteint en fondu au lieu de continuer jusqu'au bout.
     arreterSon();
+    arreterTurbo();
     arreterDetonations();
     arreterSon = () => {};
+    arreterTurbo = () => {};
     arreterDetonations = () => {};
   });
 }
