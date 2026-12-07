@@ -191,20 +191,24 @@ tableau de bord).
 ### L'épreuve Zoom
 
 L'image commence par un **gros plan** sur un détail (le cheval de Ferrari,
-le moyeu d'une jante, la calandre d'une voiture) et s'élargit toutes les
-5 secondes, en quatre niveaux, jusqu'à l'image entière. Une bonne réponse
-rapporte **400 points au gros plan**, puis 300, 200 et 100 : il faut
-choisir entre répondre tôt et attendre de mieux voir.
+le moyeu d'une jante, la calandre d'une voiture), puis la vue **recule en
+continu** pendant 20 secondes jusqu'à l'image entière. Une bonne réponse
+rapporte **400 points tout au début**, puis de moins en moins jusqu'à 100 :
+il faut choisir entre répondre tôt et attendre de mieux voir.
 
 - Les questions mélangent logos, pièces et modèles faciles (415 images),
   à tour de rôle ; les mauvaises réponses viennent de la même épreuve.
-- Les gros plans sont préparés par `outils/decouper_zoom.py` dans
-  `donnees/images/zoom/<épreuve>/` : le script cherche la zone la plus
-  riche en détails (là où les contours sont les plus marqués) et y centre
-  trois cadrages emboîtés (28, 48 et 72 % de l'image).
-- Anti-triche : le serveur ne sert un niveau qu'une fois son palier atteint,
-  d'après l'heure d'envoi de la question (403 avant), et le niveau qui
-  fait le barème est calculé à partir du temps qu'il a mesuré lui-même.
+- `outils/decouper_zoom.py` prépare, dans `donnees/images/zoom/<épreuve>/`,
+  trois gros plans emboîtés (28, 48 et 72 % de l'image) centrés sur la zone
+  la plus riche en détails, et `cadres.json`, la position de chaque cadrage
+  (plus un départ à 18 %).
+- Anti-triche : le serveur ne sert chaque image (gros plans, puis image
+  entière) qu'au début de son palier de 5 secondes (403 avant), et calcule
+  les points à partir du temps qu'il a mesuré lui-même.
+- Recul continu : la page place chaque nouvelle image pour qu'elle montre
+  exactement ce que montrait la vue juste avant, puis l'anime jusqu'à son
+  propre cadrage ; le passage d'une image à l'autre ne se voit pas. Sans
+  mouvement si le système demande de réduire les animations.
 - Tests : `tests/zoom.test.mjs`.
 
 ### Tests automatisés
