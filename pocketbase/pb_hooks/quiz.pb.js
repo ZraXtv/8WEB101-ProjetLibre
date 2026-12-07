@@ -51,6 +51,8 @@ routerAdd("GET", "/api/quiz/modes", (e) => {
     { mode: "", nombre: 0 },
   )) compteurs[ligne.mode] = ligne.nombre;
 
+  // Le Zoom n'a pas de questions à lui : il compte celles qui ont leurs gros plans.
+  compteurs.zoom = require(`${__hooks}/quiz/zoom.js`).nombreJouables($app);
   return e.json(200, Object.keys(q.MODES).map((mode) => ({
     mode, titre: q.MODES[mode].titre, questions: compteurs[mode] || 0,
     coefficient: q.MODES[mode].coefficient,
@@ -78,7 +80,11 @@ routerAdd("POST", "/api/quiz/parties", (e) => {
   // La difficulté dépend de la région du joueur : le filtre se fait donc
   // ici plutôt que dans la requête.
   const voulue = q.DIFFICULTES[difficulte];
-  const { niveau, leurresDe, jouables: toutesJouables } = q.preparerTirage($app, mode, region);
+  const zoom = mode === "zoom" ? require(`${__hooks}/quiz/zoom.js`) : null;
+  if (zoom && impossible) return q.erreur(e, 400, "La difficulté Impossible ne se joue pas en Zoom.");
+  const { niveau, leurresDe, jouables: toutesJouables } = zoom
+    ? zoom.preparerTirageZoom($app, region)
+    : q.preparerTirage($app, mode, region);
   // Impossible : seulement les photos dont les quarts existent.
   const jouables = toutesJouables.filter((r) => (voulue === null || niveau[r.id] === voulue)
     && (!impossible || r.getString("fichier")));
@@ -86,7 +92,10 @@ routerAdd("POST", "/api/quiz/parties", (e) => {
     return q.erreur(e, 409, "Pas encore assez de questions dans ce mode. Revenez bientôt !");
   }
 
-  const tirage = q.melanger(jouables.slice()).slice(0, q.NB_QUESTIONS);
+  // Zoom : les trois épreuves à tour de rôle, pas seulement des modèles.
+  const tirage = zoom
+    ? zoom.tirerMelange(jouables, q.NB_QUESTIONS)
+    : q.melanger(jouables.slice()).slice(0, q.NB_QUESTIONS);
 
   let partie, premiere;
   $app.runInTransaction((tx) => {

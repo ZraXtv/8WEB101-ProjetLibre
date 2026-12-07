@@ -18,6 +18,10 @@ const MODES = {
     titre: "Terminologie", question: "Quel terme correspond à cette définition ?",
     coefficient: 0, sansPoints: true,
   },
+  // Mélange de logos, de pièces et de modèles (quiz/zoom.js) : chaque
+  // question garde l'énoncé de son épreuve. Pas de questions propres, donc
+  // pas d'entraînement.
+  zoom: { titre: "Zoom", question: "Qu'est-ce que c'est ?", coefficient: 1, melange: true },
 };
 /* Réponses à ne jamais proposer ensemble : la photo de l'une montre aussi
    l'autre (sur celle du piston, on voit les bielles), le joueur aurait raison
