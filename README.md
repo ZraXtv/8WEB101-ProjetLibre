@@ -435,7 +435,9 @@ aucune violation. Au-delà de ce que l'outil peut vérifier :
   refus des mots de passe courants, uniquement numériques, ou contenant le
   pseudonyme ou le courriel (`pb_hooks/quiz/comptes.js`).
 - Limites de requêtes par adresse IP, sur 15 minutes : 30 connexions,
-  10 inscriptions, 60 parties (réglées dans la migration de structure).
+  10 inscriptions, 60 parties (migration de structure), 20 modifications de
+  compte et 5 suppressions (migration `1790000021`), plus 300 requêtes par
+  10 secondes sur toute l'API.
 - Connexion par jeton en en-tête, jamais par cookie : pas de faille CSRF
   possible.
 - Collections du jeu fermées à l'API standard ; un joueur ne peut ni lire
@@ -447,6 +449,37 @@ aucune violation. Au-delà de ce que l'outil peut vérifier :
   `Permissions-Policy`, `Cross-Origin-Opener-Policy`.
 - Le contenu venant du serveur est inséré dans les pages avec
   `textContent`, ce qui neutralise le XSS stocké.
+- Rien de ce que reçoit le navigateur avant de répondre ne donne la
+  solution : ni le nom du fichier image (servi sous le nom « image »), ni
+  son crédit (l'auteur d'un logo est souvent la marque), envoyé avec la
+  correction.
+- Parties non terminées depuis plus de 24 heures supprimées chaque nuit et
+  au démarrage (`pb_hooks/nettoyage.pb.js`) : sans compte, n'importe qui peut
+  en lancer, et la base ne grossit plus sans fin.
+
+### Réglages de sécurité pour la mise en ligne (`.env`)
+
+- `PB_PROXY_IP_HEADER` : derrière un proxy HTTPS, l'en-tête où il transmet
+  la vraie adresse IP (en général `X-Forwarded-For`). Sans lui, toutes les
+  requêtes semblent venir du proxy et les limites par adresse s'appliquent
+  au site entier. À laisser vide sans proxy.
+- `PB_SUPERUSER_IPS` : adresses autorisées à ouvrir le tableau de bord
+  (`/_/`), qui donne accès à toute la base.
+- `PB_ORIGINS` : sites autorisés à appeler l'API depuis un autre domaine.
+- HTTPS et l'en-tête `Strict-Transport-Security` sont à régler sur le proxy.
+
+### Bilan de sécurité (décembre 2026)
+
+Tentatives menées contre une copie de la base, toutes bloquées : se créer
+un compte admin ou se donner le rôle, se marquer « vérifié », changer de
+courriel ou de mot de passe sans confirmation, lire, renommer ou supprimer
+le compte d'un autre, lire les collections du jeu, répondre dans la partie
+d'un autre ou hors des propositions, injection SQL dans les filtres,
+contournement de la redirection après connexion. Le bilan a corrigé : la
+fuite du crédit des images avant la réponse, l'absence de limite sur le
+changement de mot de passe, les limites par adresse inopérantes derrière
+un proxy, le tableau de bord ouvert à tous, et l'accumulation des parties
+abandonnées.
 
 ## Mise en ligne
 
