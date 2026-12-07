@@ -799,6 +799,7 @@ async function initJeu(promesseUtilisateur) {
   partie.total = debut.question.total;
 
   document.title = `${debut.titre} — Auto Quiz`;
+  document.getElementById("titre-jeu").textContent = `Partie : ${libelleMode(debut.mode)}`;
   afficherQuestion(debut.question);
 }
 
