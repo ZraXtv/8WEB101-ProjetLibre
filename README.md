@@ -409,6 +409,26 @@ obtenu est envoyé dans l'en-tête `Authorization`. Le jeu a sa propre API :
 | GET | `/api/quiz/admin/questions/<id>/image` | Vignette d'une question (admin) |
 | GET | `/api/quiz/admin/utilisateurs` | Lister les comptes, avec parties et meilleur score (admin) |
 
+## Accessibilité
+
+Le site a été audité avec [axe-core](https://github.com/dequelabs/axe-core)
+(règles WCAG 2.1 A et AA) sur toutes ses pages, en thème clair et sombre :
+aucune violation. Au-delà de ce que l'outil peut vérifier :
+
+- la bonne et la mauvaise réponse sont signalées par une marque ✓ / ✗, pas
+  seulement par la couleur ;
+- la correction (« Bonne réponse ! Plus 299 points. », « Raté, c'était
+  Alpine ») et « Plus que 5 secondes » sont annoncées aux lecteurs d'écran
+  par une zone invisible (fonction `annoncer`) ;
+- à chaque question, le focus va sur l'énoncé, lu avec son numéro
+  (« Question 3 sur 10. ») ; le jeu se joue entièrement au clavier (1 à 4,
+  Entrée) ;
+- texte alternatif des images selon l'épreuve, sans donner la réponse ;
+  titres de page pour les lecteurs d'écran (classe `.visuellement-cache`) ;
+- onglets de la page admin aux flèches, Début et Fin ;
+- les animations et défilements respectent le réglage « réduire les
+  animations » du système.
+
 ## Sécurité
 
 - Mots de passe hachés par PocketBase (bcrypt), 10 caractères minimum ;
