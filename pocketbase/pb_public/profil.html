@@ -131,6 +131,20 @@
               <button type="submit">Changer de mot de passe</button>
             </form>
           </section>
+
+          <section class="carte carte-danger" aria-labelledby="titre-suppression">
+            <h3 id="titre-suppression">Supprimer mon compte</h3>
+            <form id="form-suppression" class="formulaire">
+              <p class="note">Votre compte, vos parties, vos badges et votre historique d'entraînement
+                seront effacés <strong>définitivement</strong>. Vous disparaîtrez du classement.</p>
+              <label for="suppression-confirmation">Tapez SUPPRIMER pour confirmer</label>
+              <input type="text" id="suppression-confirmation" name="confirmation" required
+                     autocomplete="off" spellcheck="false">
+              <label for="suppression-mdp">Mot de passe</label>
+              <input type="password" id="suppression-mdp" name="motDePasse" required autocomplete="current-password">
+              <button type="submit" class="bouton-danger" disabled>Supprimer définitivement mon compte</button>
+            </form>
+          </section>
         </div>
       </section>
     </div>

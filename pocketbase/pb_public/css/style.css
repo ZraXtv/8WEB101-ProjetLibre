@@ -1519,6 +1519,10 @@ tbody tr:hover { background: var(--surface-2); }
   align-items: start;
 }
 .grille-compte h3 { margin: 0; font-size: 1.05rem; }
+.carte-danger { border-color: var(--accent); }
+.carte-danger h3 { color: var(--accent); }
+.formulaire button.bouton-danger { background: var(--accent); color: #fff; }
+.formulaire button.bouton-danger:disabled { opacity: 0.45; cursor: not-allowed; }
 .carte-region h2 { margin: 0; }
 
 /* Courbe de progression : une couleur et une forme de point par épreuve

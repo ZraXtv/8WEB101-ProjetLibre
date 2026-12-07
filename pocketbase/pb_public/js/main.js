@@ -1169,6 +1169,7 @@ async function initProfil(utilisateur) {
   initFormulaireRegion(utilisateur);
   initFormulairePseudonyme(utilisateur);
   initFormulaireMotDePasse(utilisateur);
+  initFormulaireSuppression(utilisateur);
   initProgression();
   initBadges();
 
@@ -1751,6 +1752,61 @@ function initFormulaireMotDePasse(utilisateur) {
     }
     bouton.disabled = false;
   });
+}
+
+/* Supprimer son compte. Irréversible : le bouton reste grisé tant que
+   « SUPPRIMER » n'est pas tapé, et le mot de passe est vérifié par le serveur
+   avant la suppression (une session restée ouverte ne suffit pas). Les
+   parties, badges et données d'entraînement partent avec le compte
+   (suppression en cascade). */
+function initFormulaireSuppression(utilisateur) {
+  const formulaire = document.getElementById("form-suppression");
+  if (!formulaire) return;
+  const { confirmation, motDePasse } = formulaire.elements;
+  const bouton = formulaire.querySelector("button[type='submit']");
+  confirmation.addEventListener("input", () => {
+    bouton.disabled = confirmation.value.trim() !== "SUPPRIMER";
+  });
+
+  formulaire.addEventListener("submit", async (evenement) => {
+    evenement.preventDefault();
+    if (confirmation.value.trim() !== "SUPPRIMER") return;
+    bouton.disabled = true;
+    try {
+      const compte = await api(`/api/collections/users/records/${utilisateur.id}`);
+      try {
+        await api("/api/collections/users/auth-with-password", {
+          method: "POST",
+          body: JSON.stringify({ identity: compte.email, password: motDePasse.value }),
+        });
+      } catch {
+        throw new Error("Mot de passe incorrect : le compte n'a pas été supprimé.");
+      }
+      await api(`/api/collections/users/records/${utilisateur.id}`, { method: "DELETE" });
+    } catch (erreur) {
+      toast(erreur.message, "erreur");
+      bouton.disabled = false;
+      return;
+    }
+    ecrireJeton("");
+    messageDiffere("Votre compte a été supprimé. À bientôt !");
+    window.location.href = "index.html";
+  });
+}
+
+/* Message à afficher sur la page suivante, après une redirection (le toast
+   de la page quittée disparaîtrait avec elle). */
+function messageDiffere(texte) {
+  try { sessionStorage.setItem("message_differe", texte); } catch { /* navigation privée */ }
+}
+
+function afficherMessageDiffere() {
+  let texte = null;
+  try {
+    texte = sessionStorage.getItem("message_differe");
+    sessionStorage.removeItem("message_differe");
+  } catch { texte = null; }
+  if (texte) toast(texte, "succes");
 }
 
 /* ==========================================================================
@@ -3281,6 +3337,7 @@ async function initEtatSession() {
 document.addEventListener("DOMContentLoaded", () => {
   initSon();
   initTheme();
+  afficherMessageDiffere();
   initMenuMobile();
   initLogoEnFeu();
 
