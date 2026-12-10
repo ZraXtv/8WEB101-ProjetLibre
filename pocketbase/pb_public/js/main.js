@@ -277,8 +277,8 @@ function construireChoixDifficulte(quandChange) {
 
 /* Partie classée (points, chrono, classement) ou entraînement libre. En
    entraînement, la difficulté s'adapte toute seule : pas de choix de niveau.
-   Le choix se fait dans le menu « Jouer » : l'accueil pour une partie,
-   l'accueil avec ?type=entrainement pour l'entraînement. */
+   Le choix se fait en haut de l'accueil (deux grands boutons) ou dans le
+   menu « Jouer » ; l'adresse le garde : ?type=entrainement. */
 let typeJeu = "partie";
 
 function typeJeuDeLAdresse() {
@@ -299,6 +299,9 @@ function appliquerTypeJeu() {
     const element = document.getElementById(id);
     if (element) element.hidden = cache;
   }
+  document.querySelectorAll("#choix-type button").forEach((bouton) => {
+    bouton.setAttribute("aria-pressed", String(bouton.dataset.type === typeJeu));
+  });
 }
 
 async function initAccueil() {
@@ -314,6 +317,19 @@ async function initAccueil() {
 
   let modes = [];
   construireChoixDifficulte(() => afficherCartesModes(grille, modes));
+  // Bascule partie / entraînement sans recharger ; l'adresse suit le choix.
+  document.querySelectorAll("#choix-type button").forEach((bouton) => {
+    bouton.addEventListener("click", () => {
+      if (typeJeu === bouton.dataset.type) return;
+      typeJeu = bouton.dataset.type;
+      const adresse = new URL(window.location.href);
+      if (typeJeu === "entrainement") adresse.searchParams.set("type", "entrainement");
+      else adresse.searchParams.delete("type");
+      history.replaceState(null, "", adresse);
+      appliquerTypeJeu();
+      if (modes.length) afficherCartesModes(grille, modes);
+    });
+  });
   document.getElementById("entrainement-tout")?.addEventListener("click", () => lancerEntrainement("toutes"));
 
   try {

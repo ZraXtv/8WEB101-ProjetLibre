@@ -710,6 +710,36 @@ main {
 }
 
 .choix-jeu .choix-difficulte { margin-top: 0; }
+
+/* Partie classée / Entraînement : deux grands boutons côte à côte. */
+.choix-type {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  width: min(30rem, 100%);
+  padding: 5px;
+  background: var(--verre);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--bordure);
+  border-radius: var(--r-lg);
+}
+.choix-type button {
+  display: grid;
+  gap: 2px;
+  padding: 0.7rem 0.9rem;
+  border: 0;
+  border-radius: calc(var(--r-lg) - 5px);
+  background: transparent;
+  color: var(--texte-doux);
+  font: inherit;
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition);
+}
+.choix-type button:hover { background: var(--surface-3); color: var(--texte); }
+.choix-type button[aria-pressed="true"] { background: var(--encre); color: var(--sur-encre); }
+.choix-type-titre { font-weight: 700; font-size: 1.02rem; }
+.choix-type-detail { font-size: 0.8rem; opacity: 0.8; }
 .choix-jeu [hidden] { display: none; }
 
 /* Quatre épreuves : une colonne sur téléphone, deux sur tablette et petit

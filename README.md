@@ -454,7 +454,9 @@ demanderait une vérification par courrier).
 
 ## Mode entraînement
 
-Sur l'accueil, le choix « Partie / Entraînement » donne accès à un
+En haut de l'accueil, deux grands boutons « Partie classée / Entraînement »
+(aussi dans le petit menu « Jouer », et l'adresse `?type=entrainement`)
+donnent accès à un
 entraînement libre (`entrainement.html`), sur toutes les épreuves ou sur une
 seule. Il faut être connecté : les questions à revoir sont gardées par
 joueur, d'une séance à l'autre.
