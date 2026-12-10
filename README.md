@@ -405,6 +405,21 @@ affichées, les mieux placés d'abord (or, argent, bronze, puis les marques
 les plus proches de leur prochain palier) ; « Voir les N badges » déplie
 le reste.
 
+### Page Profil
+
+Le profil garde en haut le nom du joueur et ses quatre chiffres clés
+(meilleur score, parties, réussite, bonnes réponses), puis trois onglets
+pour ne pas tout empiler sur une page très longue :
+
+- **Progression** : la courbe, les résultats par épreuve et les parties
+  récentes ;
+- **Badges** : les badges des marques ;
+- **Paramètres** : la région, puis « Mon compte ».
+
+L'onglet ouvert suit l'adresse (`profil.html#badges`, `#parametres`) :
+un lien peut mener directement au bon onglet. Au clavier, les flèches
+gauche et droite passent d'un onglet à l'autre.
+
 ### Courbe de progression
 
 La page « Profil » trace le score de chaque partie terminée, de la plus
@@ -420,7 +435,7 @@ partie. Le graphique est dessiné en SVG, sans bibliothèque.
 
 ### Mon compte
 
-En bas du profil, la section « Mon compte » permet de :
+Dans l'onglet « Paramètres » du profil, la section « Mon compte » permet de :
 
 - **changer de pseudonyme** (celui du classement) ;
 - **changer de mot de passe** : il faut le mot de passe actuel, et les
