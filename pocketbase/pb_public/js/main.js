@@ -2024,7 +2024,7 @@ function questionsFiltrees() {
   const recherche = sansAccents(texte.trim());
   return admin.questions.filter((q) => (!recherche || sansAccents(q.reponse).includes(recherche))
     && (!mode || q.mode === mode)
-    && (!etat || (etat === "actives") === q.actif)
+    && (!etat || (etat === "recalibrer" ? !!alerteCalibrage(q) : (etat === "actives") === q.actif))
     && (!difficulte || q.difficulte === Number(difficulte)));
 }
 
@@ -2034,12 +2034,13 @@ function tauxReussite(question) {
 
 /* Avertissement quand la réussite contredit la difficulté : une question
    « difficile » réussie 9 fois sur 10 est sans doute facile. Seulement avec
-   assez de réponses pour que le taux veuille dire quelque chose. */
+   assez de réponses pour que le taux veuille dire quelque chose. « cible » :
+   la difficulté suggérée, celle qui fait disparaître l'avertissement. */
 function alerteCalibrage(question) {
   const taux = tauxReussite(question);
   if (taux === null || question.posees < ADMIN_MIN_REPONSES) return null;
-  if (taux >= 0.85 && question.difficulte > 1) return { classe: "trop-facile", texte: "Plus facile que prévu" };
-  if (taux <= 0.25 && question.difficulte < 3) return { classe: "trop-dure", texte: "Plus dure que prévu" };
+  if (taux >= 0.85 && question.difficulte > 1) return { classe: "trop-facile", texte: "Plus facile que prévu", cible: 1 };
+  if (taux <= 0.25 && question.difficulte < 3) return { classe: "trop-dure", texte: "Plus dure que prévu", cible: 3 };
   return null;
 }
 
@@ -2176,6 +2177,7 @@ function afficherAdmin() {
   admin.pageCourante = page;
   admin.listeFiltree = liste;
   afficherSelectionAdmin();
+  afficherBoutonRecalibrer(liste);
   if (!liste.length) {
     const tr = el("tr");
     const td = el("td", "admin-vide", "Aucune question ne correspond à ces filtres.");
@@ -2229,7 +2231,53 @@ async function appliquerLotAdmin(modification, libelle) {
   afficherAdmin();
 }
 
+/* Bouton « Recalibrer », affiché avec le filtre « À recalibrer » : passe
+   chaque question listée à la difficulté suggérée (Facile si elle est
+   presque toujours réussie, Difficile si elle est presque toujours ratée).
+   Les autres filtres (épreuve, difficulté, recherche) restent appliqués. */
+function afficherBoutonRecalibrer(liste) {
+  const bouton = document.getElementById("admin-recalibrer");
+  const n = liste.length;
+  bouton.hidden = admin.filtres.etat !== "recalibrer" || n === 0;
+  bouton.textContent = n > 1 ? `Recalibrer les ${n} questions` : "Recalibrer la question";
+}
+
+async function recalibrerAdmin() {
+  const parCible = new Map();
+  for (const q of admin.listeFiltree || []) {
+    const alerte = alerteCalibrage(q);
+    if (!alerte) continue;
+    if (!parCible.has(alerte.cible)) parCible.set(alerte.cible, []);
+    parCible.get(alerte.cible).push(q);
+  }
+  const total = [...parCible.values()].reduce((somme, liste) => somme + liste.length, 0);
+  if (!total) return;
+  const detail = [...parCible].map(([cible, liste]) =>
+    `${liste.length} en ${cible === 1 ? "Facile" : "Difficile"}`).join(", ");
+  if (!window.confirm(`Recalibrer ${total} question${total > 1 ? "s" : ""} : ${detail} ?`)) return;
+
+  const bouton = document.getElementById("admin-recalibrer");
+  bouton.disabled = true;
+  try {
+    // Une requête par difficulté cible : chacune est tout ou rien côté serveur.
+    for (const [cible, liste] of parCible) {
+      await api("/admin/questions/lot", {
+        method: "POST", body: JSON.stringify({ ids: liste.map((q) => q.id), difficulte: cible }),
+      });
+      liste.forEach((q) => { q.difficulte = cible; });
+    }
+    toast(`${total} question${total > 1 ? "s" : ""} recalibrée${total > 1 ? "s" : ""} (${detail}).`, "succes");
+  } catch (erreur) {
+    toast(erreur.message, "erreur");
+  } finally {
+    bouton.disabled = false;
+    afficherStatsAdmin();
+    afficherAdmin();
+  }
+}
+
 function initActionsAdmin() {
+  document.getElementById("admin-recalibrer").addEventListener("click", recalibrerAdmin);
   document.getElementById("admin-choix-page").addEventListener("change", (evenement) => {
     for (const q of admin.pageCourante) {
       if (evenement.target.checked) admin.selection.add(q.id);

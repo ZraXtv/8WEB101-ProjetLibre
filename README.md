@@ -69,11 +69,14 @@ Il y a deux sortes de comptes :
 La page « Admin » du site a deux onglets :
 
 - **Questions** : recherche (sans tenir compte des accents), filtres par
-  épreuve, état et difficulté, tri en cliquant sur les en-têtes,
-  pagination par 50. Pour chaque question, le nombre de fois où elle a été
-  posée et son taux de réussite ; une pastille signale celles qui semblent
-  mal calibrées (réussies à 85 % ou plus mais pas en Facile, à 25 % ou
-  moins mais pas en Difficile, dès 5 réponses). Cases à cocher et actions
+  épreuve, statut (actives, inactives, à recalibrer) et difficulté, tri en
+  cliquant sur les en-têtes, pagination par 50. Pour chaque question, le
+  nombre de fois où elle a été posée et son taux de réussite ; une pastille
+  signale celles qui semblent mal calibrées (réussies à 85 % ou plus mais
+  pas en Facile, à 25 % ou moins mais pas en Difficile, dès 5 réponses).
+  Avec le statut « À recalibrer », un bouton les passe toutes, après
+  confirmation, à la difficulté suggérée : Facile pour les premières,
+  Difficile pour les secondes. Cases à cocher et actions
   groupées : activer, désactiver, changer la difficulté de toute la
   sélection, éventuellement sur tout le filtre.
 - **Joueurs** (`admin.html#joueurs`) : les comptes avec leur région, leur

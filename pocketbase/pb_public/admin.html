@@ -70,10 +70,11 @@
         <select id="admin-filtre-mode" aria-label="Épreuve">
           <option value="">Toutes les épreuves</option>
         </select>
-        <select id="admin-filtre-etat" aria-label="État">
-          <option value="">Actives et inactives</option>
+        <select id="admin-filtre-etat" aria-label="Statut">
+          <option value="">Statut</option>
           <option value="actives">Actives</option>
           <option value="inactives">Inactives</option>
+          <option value="recalibrer">À recalibrer</option>
         </select>
         <select id="admin-filtre-difficulte" aria-label="Difficulté">
           <option value="">Toutes difficultés</option>
@@ -82,6 +83,7 @@
           <option value="3">Difficile</option>
         </select>
         <button type="button" class="btn btn-secondary" id="admin-reinitialiser">Réinitialiser</button>
+        <button type="button" class="btn btn-primary" id="admin-recalibrer" hidden></button>
       </div>
       <p class="compte-admin" id="admin-compte" aria-live="polite"></p>
       <div class="actions-admin" id="admin-actions" hidden>
