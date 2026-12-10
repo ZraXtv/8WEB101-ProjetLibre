@@ -400,6 +400,11 @@ Le logo d'une marque n'apparaît sur son badge qu'une fois trouvé au moins
 une fois ; avant, seule son initiale est affichée. Sinon la page des
 badges servirait d'antisèche pour le quiz des logos.
 
+Pour que le profil reste court, seules deux rangées de badges sont
+affichées, les mieux placés d'abord (or, argent, bronze, puis les marques
+les plus proches de leur prochain palier) ; « Voir les N badges » déplie
+le reste.
+
 ### Courbe de progression
 
 La page « Profil » trace le score de chaque partie terminée, de la plus

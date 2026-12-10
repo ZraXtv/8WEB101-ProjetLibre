@@ -1899,6 +1899,11 @@ tbody tr:hover { background: var(--surface-2); }
   grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
   gap: 10px;
 }
+/* Message « aucun badge » : toute la largeur, pas une colonne de badge. */
+.grille-badges > .etat-vide { grid-column: 1 / -1; }
+.grille-badges > .badge[hidden] { display: none; }
+.voir-badges { display: flex; margin: 0.9rem auto 0; }
+.voir-badges[hidden] { display: none; }
 
 .badge {
   --couleur-palier: var(--filet);
