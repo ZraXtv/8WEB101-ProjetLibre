@@ -711,35 +711,32 @@ main {
 
 .choix-jeu .choix-difficulte { margin-top: 0; }
 
-/* Partie classée / Entraînement : deux grands boutons côte à côte. */
+/* Partie classée / Entraînement : une ligne de pastilles, comme le choix
+   de difficulté, un peu plus marquée (c'est le premier choix à faire). */
 .choix-type {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  width: min(30rem, 100%);
-  padding: 5px;
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
   background: var(--verre);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border: 1px solid var(--bordure);
-  border-radius: var(--r-lg);
+  border: 1px solid var(--bordure-forte);
+  border-radius: var(--r-pilule);
 }
 .choix-type button {
-  display: grid;
-  gap: 2px;
-  padding: 0.7rem 0.9rem;
+  padding: 0.5rem 1.15rem;
   border: 0;
-  border-radius: calc(var(--r-lg) - 5px);
+  border-radius: var(--r-pilule);
   background: transparent;
   color: var(--texte-doux);
   font: inherit;
+  font-weight: 650;
+  font-size: 0.95rem;
   cursor: pointer;
   transition: background var(--transition), color var(--transition);
 }
 .choix-type button:hover { background: var(--surface-3); color: var(--texte); }
-.choix-type button[aria-pressed="true"] { background: var(--encre); color: var(--sur-encre); }
-.choix-type-titre { font-weight: 700; font-size: 1.02rem; }
-.choix-type-detail { font-size: 0.8rem; opacity: 0.8; }
+.choix-type button[aria-pressed="true"] { background: var(--accent); color: #fff; }
 .choix-jeu [hidden] { display: none; }
 
 /* Quatre épreuves : une colonne sur téléphone, deux sur tablette et petit

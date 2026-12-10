@@ -61,14 +61,10 @@
           <!-- Partie classée ou entraînement : visible ici, pas seulement dans le
                petit menu de « Jouer ». -->
           <div class="choix-type" id="choix-type" role="group" aria-label="Type de jeu">
-            <button type="button" data-type="partie" aria-pressed="true">
-              <span class="choix-type-titre">Partie classée</span>
-              <span class="choix-type-detail">Points, chrono et classement</span>
-            </button>
-            <button type="button" data-type="entrainement" aria-pressed="false">
-              <span class="choix-type-titre">Entraînement</span>
-              <span class="choix-type-detail">Sans points, à votre rythme</span>
-            </button>
+            <button type="button" data-type="partie" aria-pressed="true"
+                    title="Points, chrono et classement">Partie classée</button>
+            <button type="button" data-type="entrainement" aria-pressed="false"
+                    title="Sans points ni chrono, à votre rythme">Entraînement</button>
           </div>
           <div class="choix-difficulte" id="choix-difficulte" role="group"
                aria-label="Choisir la difficulté"></div>

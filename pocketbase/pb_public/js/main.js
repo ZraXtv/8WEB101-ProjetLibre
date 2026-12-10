@@ -277,7 +277,7 @@ function construireChoixDifficulte(quandChange) {
 
 /* Partie classée (points, chrono, classement) ou entraînement libre. En
    entraînement, la difficulté s'adapte toute seule : pas de choix de niveau.
-   Le choix se fait en haut de l'accueil (deux grands boutons) ou dans le
+   Le choix se fait en haut de l'accueil (deux pastilles) ou dans le
    menu « Jouer » ; l'adresse le garde : ?type=entrainement. */
 let typeJeu = "partie";
 
