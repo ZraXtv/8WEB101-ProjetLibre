@@ -454,7 +454,7 @@ demanderait une vérification par courrier).
 
 ## Mode entraînement
 
-En haut de l'accueil, deux grands boutons « Partie classée / Entraînement »
+En haut de l'accueil, deux pastilles « Partie classée / Entraînement »
 (aussi dans le petit menu « Jouer », et l'adresse `?type=entrainement`)
 donnent accès à un
 entraînement libre (`entrainement.html`), sur toutes les épreuves ou sur une
