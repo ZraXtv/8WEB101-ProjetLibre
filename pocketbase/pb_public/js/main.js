@@ -1633,6 +1633,45 @@ function carteStat(valeur, libelle) {
   return carte;
 }
 
+/* Onglets du profil (Progression, Badges, Paramètres) : une seule partie à
+   la fois, la page reste courte. L'onglet ouvert suit l'adresse
+   (profil.html#badges), pour y revenir ou y envoyer un lien. Clavier :
+   flèches gauche et droite, Début et Fin, comme des onglets classiques. */
+function initOngletsProfil() {
+  const liste = document.querySelector(".onglets-profil");
+  if (!liste) return;
+  const onglets = [...liste.querySelectorAll('[role="tab"]')];
+  const nomDe = (onglet) => onglet.id.replace("onglet-", "");
+
+  const ouvrir = (onglet, { focus = false, adresse = true } = {}) => {
+    for (const autre of onglets) {
+      const actif = autre === onglet;
+      autre.setAttribute("aria-selected", String(actif));
+      autre.tabIndex = actif ? 0 : -1;
+      document.getElementById(autre.getAttribute("aria-controls")).hidden = !actif;
+    }
+    if (focus) onglet.focus();
+    if (adresse) history.replaceState(null, "", `#${nomDe(onglet)}`);
+  };
+
+  onglets.forEach((onglet, i) => {
+    onglet.addEventListener("click", () => ouvrir(onglet));
+    onglet.addEventListener("keydown", (evenement) => {
+      const cible = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: onglets.length - 1 }[evenement.key];
+      if (cible === undefined) return;
+      evenement.preventDefault();
+      ouvrir(onglets[(cible + onglets.length) % onglets.length], { focus: true });
+    });
+  });
+
+  const depuisAdresse = () => {
+    const demande = onglets.find((o) => `#${nomDe(o)}` === location.hash);
+    ouvrir(demande || onglets[0], { adresse: false });
+  };
+  window.addEventListener("hashchange", depuisAdresse);
+  depuisAdresse();
+}
+
 async function initProfil(utilisateur) {
   const zone = document.getElementById("stats-globales");
   if (!zone) return;
@@ -1643,6 +1682,7 @@ async function initProfil(utilisateur) {
   }
 
   document.getElementById("titre-profil").textContent = `Profil de ${utilisateur.nom}`;
+  initOngletsProfil();
   initFormulaireRegion(utilisateur);
   initFormulairePseudonyme(utilisateur);
   initFormulaireMotDePasse(utilisateur);

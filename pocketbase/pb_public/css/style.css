@@ -2097,3 +2097,42 @@ tbody tr:hover { background: var(--surface-2); }
 @keyframes glisse-sortie {
   to { transform: translateX(18px); opacity: 0; }
 }
+
+/* Onglets du profil : Progression, Badges, Paramètres. */
+.onglets-profil {
+  display: flex;
+  gap: 4px;
+  margin: 1.8rem 0 1.6rem;
+  border-bottom: 1px solid var(--bordure-forte);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.onglets-profil [role="tab"] {
+  position: relative;
+  padding: 0.7rem 1.1rem;
+  border: 0;
+  background: none;
+  color: var(--texte-doux);
+  font: inherit;
+  font-weight: 650;
+  font-size: 1rem;
+  white-space: nowrap;
+  cursor: pointer;
+  border-radius: var(--r-sm) var(--r-sm) 0 0;
+  transition: color var(--transition), background var(--transition);
+}
+.onglets-profil [role="tab"]:hover { color: var(--texte); background: var(--surface-3); }
+.onglets-profil [role="tab"][aria-selected="true"] { color: var(--texte); }
+.onglets-profil [role="tab"][aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 0.6rem;
+  right: 0.6rem;
+  bottom: -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--accent);
+}
+.onglets-profil [role="tab"]:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.panneau-profil[hidden] { display: none; }
+.panneau-profil .titre-sous-section { margin-top: 2rem; }
