@@ -102,6 +102,11 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
+/* L'attribut hidden cache toujours, même quand une classe donne un display
+   (.btn, .choix-difficulte...) : sans cette règle, le style de la classe
+   l'emportait et l'élément « caché » restait affiché. */
+[hidden] { display: none !important; }
+
 /* Place de la barre de défilement toujours réservée : sinon la page se
    décale de côté chaque fois qu'elle apparaît ou disparaît. */
 html { scrollbar-gutter: stable; }
@@ -696,7 +701,6 @@ main {
 }
 
 .choix-jeu .choix-difficulte { margin-top: 0; }
-.choix-jeu [hidden] { display: none; }
 
 /* Quatre épreuves : une colonne sur téléphone, deux sur tablette et petit
    écran, quatre sur grand écran. Jamais trois, qui laissait la quatrième
@@ -1542,7 +1546,6 @@ tbody tr:last-child td { border-bottom: none; }
   box-shadow: var(--ombre-md);
   font-size: 13px;
 }
-.actions-admin[hidden] { display: none; }
 .actions-admin #admin-selection { font-weight: 640; margin-right: 0.4rem; }
 .actions-admin .btn { padding: 7px 12px; font-size: 13px; }
 .actions-admin select {
@@ -1739,7 +1742,6 @@ tbody tr:hover { background: var(--surface-2); }
   pointer-events: none;
 }
 
-.bulle-courbe[hidden] { display: none; }
 .bulle-courbe strong { display: block; font-size: 15px; color: var(--texte); }
 .bulle-courbe .bulle-titre { display: flex; align-items: center; gap: 0.4rem; color: var(--texte); }
 
