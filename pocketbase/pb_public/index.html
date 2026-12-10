@@ -58,6 +58,18 @@
            que vous les sachiez.</p>
 
         <div class="choix-jeu">
+          <!-- Partie classée ou entraînement : visible ici, pas seulement dans le
+               petit menu de « Jouer ». -->
+          <div class="choix-type" id="choix-type" role="group" aria-label="Type de jeu">
+            <button type="button" data-type="partie" aria-pressed="true">
+              <span class="choix-type-titre">Partie classée</span>
+              <span class="choix-type-detail">Points, chrono et classement</span>
+            </button>
+            <button type="button" data-type="entrainement" aria-pressed="false">
+              <span class="choix-type-titre">Entraînement</span>
+              <span class="choix-type-detail">Sans points, à votre rythme</span>
+            </button>
+          </div>
           <div class="choix-difficulte" id="choix-difficulte" role="group"
                aria-label="Choisir la difficulté"></div>
           <button type="button" class="btn btn-primary btn-large" id="entrainement-tout" hidden>
