@@ -2095,8 +2095,38 @@ async function initBadges() {
     `${obtenus} badge${obtenus > 1 ? "s" : ""} sur ${badges.length} marques   ${decompte}. `
     + `Logos d'une même marque à trouver : ${regle}.`;
 
+  // Les plus beaux d'abord : or, argent, bronze, puis les marques les plus
+  // proches de leur prochain palier.
+  const rang = { or: 3, argent: 2, bronze: 1 };
+  const avancement = (b) => (b.prochain ? b.bonnes / b.prochain.seuil : 1);
+  badges.sort((a, b) => (rang[b.palier] || 0) - (rang[a.palier] || 0)
+    || avancement(b) - avancement(a) || a.marque.localeCompare(b.marque, "fr"));
+
+  // Deux rangées seulement, puis « Voir les N badges » : 64 cartes d'un coup
+  // allongeaient la page du profil pour rien.
+  const bouton = el("button", "btn btn-secondary voir-badges");
+  bouton.type = "button";
+  grille.after(bouton);
+  let deplie = false;
+  const colonnes = () => getComputedStyle(grille).gridTemplateColumns.split(" ").filter(Boolean).length || 1;
+  const replier = () => {
+    const cartes = [...grille.querySelectorAll(".badge")];
+    const limite = colonnes() * 2;
+    cartes.forEach((carte, i) => { carte.hidden = !deplie && i >= limite; });
+    bouton.hidden = cartes.length <= limite;
+    bouton.textContent = deplie ? "Réduire" : `Voir les ${cartes.length} badges`;
+    bouton.setAttribute("aria-expanded", String(deplie));
+  };
+  bouton.addEventListener("click", () => {
+    deplie = !deplie;
+    replier();
+    if (!deplie) grille.scrollIntoView({ block: "nearest" });
+  });
+  new ResizeObserver(() => replier()).observe(grille);
+
   let filtre = "tous";
   const afficher = () => {
+    deplie = false;
     const visibles = badges.filter((b) =>
       filtre === "tous" || (filtre === "obtenus" ? b.palier : !b.palier));
     if (!visibles.length) {
@@ -2109,9 +2139,11 @@ async function initBadges() {
         lien: filtre === "obtenus" ? "index.html" : null,
         libelleLien: "Jouer",
       }));
+      bouton.hidden = true;
       return;
     }
     grille.replaceChildren(...visibles.map(carteBadge));
+    replier();
   };
 
   const zoneFiltre = document.getElementById("filtre-badges");
