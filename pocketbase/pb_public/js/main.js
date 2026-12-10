@@ -2,6 +2,10 @@ const MODES = {
   logo: { icone: "🏷️", titre: "Les logos", texte: "Reconnaissez la marque à partir de son emblème." },
   modele: { icone: "🚙", titre: "Les modèles", texte: "Identifiez le modèle d'après une photo." },
   piece: { icone: "🔧", titre: "Les pièces", texte: "Nommez la pièce mécanique présentée." },
+  zoom: {
+    icone: "🔍", titre: "Zoom",
+    texte: "Un gros plan qui s'élargit toutes les 5 secondes : plus vous reconnaissez tôt, plus vous gagnez.",
+  },
   terminologie: {
     icone: "📖", titre: "Terminologie", sansPoints: true,
     texte: "Retrouvez le terme à partir de sa définition. Sans points : pour apprendre le vocabulaire.",
@@ -129,6 +133,8 @@ function messageErreur(statut, corps) {
     return champs.email.code === "validation_not_unique"
       ? "Un compte existe déjà avec ce courriel." : "Adresse courriel invalide.";
   }
+  if (champs.oldPassword) return "Le mot de passe actuel est incorrect.";
+  if (champs.passwordConfirm) return "Les deux mots de passe ne correspondent pas.";
   if (champs.password) return "Le mot de passe doit faire entre 10 et 71 caractères.";
   if (champs.name) return "Le pseudonyme est requis (40 caractères au plus).";
   if (champs.region) return "Région inconnue.";
@@ -224,10 +230,10 @@ let difficulteChoisie = "toutes";
 
 // Début de la phrase d'accueil, selon la difficulté choisie.
 const INTRO_EPREUVES = {
-  toutes: "Quatre épreuves",
-  facile: "Quatre épreuves faciles",
-  moyen: "Quatre épreuves de difficulté moyenne",
-  difficile: "Quatre épreuves difficiles",
+  toutes: "Cinq épreuves",
+  facile: "Cinq épreuves faciles",
+  moyen: "Cinq épreuves de difficulté moyenne",
+  difficile: "Cinq épreuves difficiles",
   impossible: "Une épreuve impossible",
 };
 
@@ -271,8 +277,8 @@ function construireChoixDifficulte(quandChange) {
 
 /* Partie classée (points, chrono, classement) ou entraînement libre. En
    entraînement, la difficulté s'adapte toute seule : pas de choix de niveau.
-   Le choix se fait dans le menu « Jouer » : l'accueil pour une partie,
-   l'accueil avec ?type=entrainement pour l'entraînement. */
+   Le choix se fait en haut de l'accueil (deux pastilles) ou dans le
+   menu « Jouer » ; l'adresse le garde : ?type=entrainement. */
 let typeJeu = "partie";
 
 function typeJeuDeLAdresse() {
@@ -293,6 +299,9 @@ function appliquerTypeJeu() {
     const element = document.getElementById(id);
     if (element) element.hidden = cache;
   }
+  document.querySelectorAll("#choix-type button").forEach((bouton) => {
+    bouton.setAttribute("aria-pressed", String(bouton.dataset.type === typeJeu));
+  });
 }
 
 async function initAccueil() {
@@ -308,6 +317,19 @@ async function initAccueil() {
 
   let modes = [];
   construireChoixDifficulte(() => afficherCartesModes(grille, modes));
+  // Bascule partie / entraînement sans recharger ; l'adresse suit le choix.
+  document.querySelectorAll("#choix-type button").forEach((bouton) => {
+    bouton.addEventListener("click", () => {
+      if (typeJeu === bouton.dataset.type) return;
+      typeJeu = bouton.dataset.type;
+      const adresse = new URL(window.location.href);
+      if (typeJeu === "entrainement") adresse.searchParams.set("type", "entrainement");
+      else adresse.searchParams.delete("type");
+      history.replaceState(null, "", adresse);
+      appliquerTypeJeu();
+      if (modes.length) afficherCartesModes(grille, modes);
+    });
+  });
   document.getElementById("entrainement-tout")?.addEventListener("click", () => lancerEntrainement("toutes"));
 
   try {
@@ -418,11 +440,188 @@ const chrono = { minuterie: null };
 function arreterChrono() {
   clearInterval(chrono.minuterie);
   chrono.minuterie = null;
+  arreterZoom();
+}
+
+/* ---- Zoom : la vue recule en continu, du gros plan à l'image entière ----
+   Le serveur ne sert chaque image (niveaux 1 à 4) qu'au début de son palier
+   (403 avant) : l'image entière ne quitte jamais le serveur en avance.
+
+   Le recul est calculé ici, image par image (requestAnimationFrame) :
+   - les positions sont en « unités image » : l'image entière va de 0 à A
+     en largeur (A = largeur / hauteur) et de 0 à 1 en hauteur ;
+   - la « fenêtre » est la partie de l'image entière que montre la vue, aux
+     proportions de la vue (quelles qu'elles soient : ordinateur, mobile) ;
+   - pendant le palier n, la fenêtre s'élargit de la plus grande fenêtre
+     tenant dans le cadrage n-1 à la plus grande tenant dans le cadrage n
+     (cadres.json, transmis avec la question). Les cadrages étant emboîtés,
+     la fenêtre reste toujours dans l'image affichée : jamais de vide, et
+     le passage d'une image à la suivante ne se voit pas ;
+   - au dernier palier, elle finit sur l'image entière, en entier.
+   Les points en jeu baissent en même temps, comme au serveur (400 à 100). */
+const zoomEnCours = { minuteries: [], intervalle: null, animation: 0, actif: false };
+
+function arreterZoom() {
+  zoomEnCours.actif = false;
+  zoomEnCours.minuteries.splice(0).forEach(clearTimeout);
+  clearInterval(zoomEnCours.intervalle);
+  zoomEnCours.intervalle = null;
+  cancelAnimationFrame(zoomEnCours.animation);
+}
+
+/** Cadrage [gauche, haut, droite, bas] (fractions) en unités image. */
+function enUnites([g, h, d, b], A) {
+  return { x0: g * A, y0: h, x1: d * A, y1: b };
+}
+
+/** Plus grande fenêtre aux proportions de la vue (largeur / hauteur = v)
+    qui tient dans le rectangle r, centrée dans r. */
+function fenetreDans(r, v) {
+  const l = r.x1 - r.x0, h = r.y1 - r.y0;
+  const [fl, fh] = l / h >= v ? [h * v, h] : [l, l / v];
+  const cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2;
+  return { x0: cx - fl / 2, y0: cy - fh / 2, x1: cx + fl / 2, y1: cy + fh / 2 };
+}
+
+/** Plus petite fenêtre aux proportions de la vue qui contient toute
+    l'image (bandes blanches sur les côtés ou en haut et en bas). */
+function fenetreAutour(A, v) {
+  const [fl, fh] = A >= v ? [A, A / v] : [v, 1];
+  return { x0: (A - fl) / 2, y0: (1 - fh) / 2, x1: (A + fl) / 2, y1: (1 + fh) / 2 };
+}
+
+/** Fenêtre entre a et b, p de 0 à 1. La taille suit une progression
+    géométrique (vitesse de recul constante à l'œil) ; les bords bougent
+    tous ensemble, donc la fenêtre reste dans tout rectangle qui contient
+    a et b. */
+function fenetreEntre(a, b, p) {
+  const la = a.x1 - a.x0, lb = b.x1 - b.x0;
+  const q = Math.abs(lb - la) < 1e-9 ? p : (la * (lb / la) ** p - la) / (lb - la);
+  const m = (u, w) => u + (w - u) * q;
+  return { x0: m(a.x0, b.x0), y0: m(a.y0, b.y0), x1: m(a.x1, b.x1), y1: m(a.y1, b.y1) };
+}
+
+/** Place l'image (qui couvre le rectangle r de l'image entière) pour que la
+    vue montre exactement la fenêtre f. */
+function placerDansVue(image, vue, r, f) {
+  const s = vue.clientWidth / (f.x1 - f.x0); // pixels par unité image
+  image.style.left = `${(r.x0 - f.x0) * s}px`;
+  image.style.top = `${(r.y0 - f.y0) * s}px`;
+  image.style.width = `${(r.x1 - r.x0) * s}px`;
+  image.style.height = `${(r.y1 - r.y0) * s}px`;
+}
+
+function demarrerZoom(cadre, image, question) {
+  const { niveaux, paliersMs, points, cadres } = question.zoom;
+  arreterZoom();
+  zoomEnCours.actif = true;
+  cadre.classList.add("cadre-zoom");
+  cadre.dataset.image = question.image;
+  const debut = performance.now();
+  // Sans mouvement si le système demande de réduire les animations : la vue
+  // passe d'un cadrage à l'autre à chaque palier.
+  const animer = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const vue = el("div", "zoom-vue");
+  image.classList.add("zoom-image");
+  cadre.replaceChildren(vue);
+  vue.appendChild(image);
+
+  const indicateur = el("div", "indicateur-zoom");
+  const texte = el("span", "indicateur-zoom-texte");
+  const reperes = el("span", "indicateur-zoom-reperes");
+  reperes.setAttribute("aria-hidden", "true");
+  for (let n = 1; n <= niveaux; n++) reperes.appendChild(el("span", "repere-zoom"));
+  indicateur.append(texte, reperes);
+  cadre.appendChild(indicateur);
+
+  const [maximum, minimum] = points;
+  const dureeTotale = niveaux * paliersMs;
+  const afficherPoints = () => {
+    const avancement = Math.min(1, (performance.now() - debut) / dureeTotale);
+    texte.textContent = `${Math.round((maximum - (maximum - minimum) * avancement) / 10) * 10} pts en jeu`;
+  };
+  afficherPoints();
+  zoomEnCours.intervalle = setInterval(afficherPoints, 200);
+
+  // Proportions de l'image entière, déduites d'un cadrage carré :
+  // (d - g) × largeur = (b - h) × hauteur.
+  const A = cadres ? (cadres[1][3] - cadres[1][1]) / (cadres[1][2] - cadres[1][0]) : 1;
+  // Rectangle couvert par l'image de chaque niveau (1 à 3 : un cadrage ;
+  // 4 : l'image entière) et cadrage de départ (niveau 0).
+  const couvert = (n) => (n >= niveaux ? { x0: 0, y0: 0, x1: A, y1: 1 } : enUnites(cadres[n], A));
+  // Fenêtre en fin de palier n (n = 0 : au tout début).
+  const fenetreFin = (n, v) => (n >= niveaux ? fenetreAutour(A, v) : fenetreDans(enUnites(cadres[n], A), v));
+  const etat = { niveau: 0, arrivee: 0 };
+
+  const dessiner = () => {
+    if (!zoomEnCours.actif) return;
+    zoomEnCours.animation = requestAnimationFrame(dessiner);
+    const n = etat.niveau;
+    if (!n || !vue.clientWidth || !vue.clientHeight) return;
+    const v = vue.clientWidth / vue.clientHeight;
+    // Le palier n va de l'arrivée de son image à la fin de son palier.
+    const fin = n * paliersMs;
+    const p = animer ? Math.min(1, Math.max(0, (performance.now() - debut - etat.arrivee) / Math.max(1, fin - etat.arrivee))) : 1;
+    placerDansVue(image, vue, couvert(n), fenetreEntre(fenetreFin(n - 1, v), fenetreFin(n, v), p));
+  };
+
+  const charger = async (n, essai = 0) => {
+    if (!zoomEnCours.actif) return;
+    try {
+      const reponse = await fetch(`${SERVEUR}${question.image}&niveau=${n}`);
+      if (reponse.status === 403 && essai < 8) {
+        zoomEnCours.minuteries.push(setTimeout(() => charger(n, essai + 1), 200));
+        return;
+      }
+      if (!reponse.ok || !zoomEnCours.actif) return;
+      const adresse = URL.createObjectURL(await reponse.blob());
+      const chargee = new Image();
+      chargee.src = adresse;
+      await chargee.decode();
+      if (!zoomEnCours.actif || n < etat.niveau) return;
+      const ancienne = image.src;
+      image.src = adresse;
+      if (ancienne.startsWith("blob:")) URL.revokeObjectURL(ancienne);
+      if (cadres) {
+        etat.niveau = n;
+        etat.arrivee = performance.now() - debut;
+        dessiner();
+      }
+      reperes.querySelectorAll(".repere-zoom").forEach((r, i) => r.classList.toggle("atteint", i < n));
+      image.alt = n < niveaux ? `Gros plan, niveau ${n} sur ${niveaux}, de l'image à reconnaître` : "Image entière à reconnaître";
+    } catch { /* réseau coupé : l'image précédente reste affichée */ }
+  };
+
+  // Sans cadrages (gros plans d'une ancienne version) : chaque image
+  // s'affiche entière dans la vue, sans recul.
+  vue.classList.toggle("sans-cadrages", !cadres);
+  charger(1);
+  for (let n = 2; n <= niveaux; n++) {
+    zoomEnCours.minuteries.push(setTimeout(() => charger(n), (n - 1) * paliersMs + 50));
+  }
+}
+
+/* Après la réponse : l'image entière, en entier, sans animation, et les
+   points. */
+function devoilerZoom(carte, resultat) {
+  const cadre = carte.querySelector(".cadre-zoom");
+  if (!cadre) return;
+  const vue = cadre.querySelector(".zoom-vue");
+  const image = cadre.querySelector("img");
+  vue.classList.add("sans-cadrages");
+  for (const propriete of ["left", "top", "width", "height"]) image.style.removeProperty(propriete);
+  image.src = `${SERVEUR}${cadre.dataset.image}&entiere=1`;
+  image.alt = resultat.bonneReponse;
+  const texte = cadre.querySelector(".indicateur-zoom-texte");
+  if (texte) texte.textContent = resultat.correcte ? `Trouvé : +${resultat.points} pts` : "Image entière";
+  cadre.querySelectorAll(".repere-zoom").forEach((r) => r.classList.add("atteint"));
 }
 
 function construireChrono(limiteMs, quandEcoule) {
   const bloc = el("div", "chrono");
   bloc.setAttribute("role", "timer");
+  bloc.setAttribute("aria-label", "Temps restant");
   const texte = el("span", "chrono-texte");
   const jauge = el("div", "chrono-jauge");
   const remplissage = el("div", "chrono-remplissage");
@@ -430,8 +629,15 @@ function construireChrono(limiteMs, quandEcoule) {
   bloc.append(texte, jauge);
 
   const depart = performance.now();
+  // Le chrono se met à jour dix fois par seconde : le faire lire en continu
+  // serait inaudible. Une seule annonce, à cinq secondes de la fin.
+  let alerteDonnee = false;
   const rafraichir = () => {
     const restant = Math.max(0, limiteMs - (performance.now() - depart));
+    if (!alerteDonnee && restant > 0 && restant <= 5000) {
+      alerteDonnee = true;
+      annoncer("Plus que 5 secondes.");
+    }
     const fraction = restant / limiteMs;
     texte.textContent = `${Math.ceil(restant / 1000)} s`;
     remplissage.style.width = `${fraction * 100}%`;
@@ -442,10 +648,59 @@ function construireChrono(limiteMs, quandEcoule) {
     }
   };
 
-  arreterChrono();
+  // Seulement l'ancien chrono : arreterChrono() couperait aussi le zoom de
+  // la nouvelle question, démarré juste avant.
+  clearInterval(chrono.minuterie);
   rafraichir();
   chrono.minuterie = setInterval(rafraichir, 100);
   return bloc;
+}
+
+/* Défilement animé, sauf si le système demande de réduire les animations
+   (réglage d'accessibilité : les mouvements peuvent gêner, voire donner la
+   nausée). Les animations CSS suivent déjà ce réglage. */
+function defilement() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+}
+
+/* Nouvelle question : le focus va sur l'énoncé. Sans cela, il retombait
+   en haut de la page (le bouton cliqué a disparu) et un lecteur d'écran ne
+   lisait pas la question. Les raccourcis 1 à 4 marchent toujours. */
+function placerFocusEnonce(carte) {
+  const enonce = carte.querySelector(".enonce");
+  if (!enonce) return;
+  enonce.tabIndex = -1;
+  enonce.focus({ preventScroll: true });
+}
+
+/* Annonce pour les lecteurs d'écran, dans une zone invisible créée une fois
+   par page. Après un clic sur une réponse, le focus part sur « Question
+   suivante » : sans cette annonce, le joueur aveugle n'entendait ni « Bonne
+   réponse » ni la correction. */
+function annoncer(texte) {
+  let zone = document.getElementById("annonce-lecteur");
+  if (!zone) {
+    zone = el("div", "visuellement-cache");
+    zone.id = "annonce-lecteur";
+    zone.setAttribute("role", "status");
+    zone.setAttribute("aria-live", "polite");
+    document.body.appendChild(zone);
+  }
+  // Vider puis remplir au tour suivant : un même texte deux fois de suite
+  // (« Bonne réponse ! ») est ainsi annoncé à nouveau.
+  zone.textContent = "";
+  setTimeout(() => { zone.textContent = texte; }, 50);
+}
+
+/* Bonne ou mauvaise réponse : la couleur seule (vert, rouge) ne suffit pas
+   à une personne daltonienne. Une marque ✓ / ✗ s'ajoute au bouton, et un
+   texte masqué le dit aux lecteurs d'écran. */
+function marquerProposition(bouton, etat) {
+  bouton.classList.add(etat);
+  const correcte = etat === "correcte";
+  const marque = el("span", "marque-proposition", correcte ? "✓" : "✗");
+  marque.setAttribute("aria-hidden", "true");
+  bouton.append(marque, el("span", "visuellement-cache", correcte ? " : bonne réponse" : " : votre réponse, fausse"));
 }
 
 function construireCadreImage(question) {
@@ -457,9 +712,18 @@ function construireCadreImage(question) {
   }
   const cadre = el("div", "cadre-image");
   const image = el("img");
-  image.src = `${SERVEUR}${question.image}`;
-  image.alt = "Image à identifier";
+  // Zoom : l'image arrive niveau par niveau (demarrerZoom).
+  if (!question.zoom) image.src = `${SERVEUR}${question.image}`;
+  // Texte alternatif qui dit ce qu'il faut reconnaître, sans donner la
+  // réponse (« Image à identifier » ne disait pas si c'était un logo, une
+  // voiture ou une pièce).
+  image.alt = {
+    logo: "Logo de la marque à reconnaître",
+    modele: "Photo du modèle de voiture à reconnaître",
+    piece: "Photo de la pièce mécanique à reconnaître",
+  }[question.mode] || "Image à reconnaître";
   cadre.appendChild(image);
+  if (question.zoom) demarrerZoom(cadre, image, question);
   return cadre;
 }
 
@@ -499,7 +763,10 @@ function afficherQuestion(question) {
   // Sur ordinateur (flexbox) : chrono et question en haut, l'image à gauche,
   // les réponses et le retour à droite. Sur mobile, tout s'empile.
   const carte = el("div", "carte-question disposition-jeu");
-  carte.appendChild(el("p", "enonce", question.question));
+  const enonce = el("p", "enonce");
+  enonce.append(el("span", "visuellement-cache", `Question ${question.position + 1} sur ${question.total}. `),
+    question.question);
+  carte.appendChild(enonce);
   if (question.indice) carte.appendChild(el("p", "indice-question", `Indice : ${question.indice}`));
 
   const corps = el("div", "corps-jeu");
@@ -524,7 +791,7 @@ function afficherQuestion(question) {
   // chaque réponse puis rétrécit à la question suivante, et la page saute.
   // Les logos (fiche de la marque), les modèles (astuce) et les pièces
   // (explication) affichent un texte de plus : leur zone est plus haute.
-  const avecTexte = ["logo", "modele", "piece"].includes(partie.mode);
+  const avecTexte = ["logo", "modele", "piece", "terminologie"].includes(partie.mode);
   const zoneRetour = el("div", `zone-retour${avecTexte ? " avec-astuce" : ""}`);
   // Rappel des raccourcis, visible seulement sur ordinateur.
   zoneRetour.appendChild(el("p", "retour-attente", "Touches 1 à 4 pour répondre, Entrée pour continuer."));
@@ -537,14 +804,12 @@ function afficherQuestion(question) {
     carte.firstChild,
   );
 
-  // Le crédit est gardé de côté : le nom de l'auteur est souvent celui de la
-  // marque, l'afficher avant la réponse donnerait la solution.
-  carte.dataset.credit = JSON.stringify(question.credit || {});
 
   zone.replaceChildren(barre, jauge, carte);
   // La page a pu défiler pendant la correction : on remonte, sinon le chrono
   // de la nouvelle question reste hors de vue.
   window.scrollTo({ top: 0 });
+  placerFocusEnonce(carte);
 }
 
 async function repondre(choix, zonePropositions, carte) {
@@ -579,8 +844,8 @@ async function repondre(choix, zonePropositions, carte) {
 
   zonePropositions.querySelectorAll(".proposition").forEach((bouton) => {
     bouton.disabled = true;
-    if (bouton.dataset.choix === resultat.bonneReponse) bouton.classList.add("correcte");
-    else if (bouton.dataset.choix === choix) bouton.classList.add("incorrecte");
+    if (bouton.dataset.choix === resultat.bonneReponse) marquerProposition(bouton, "correcte");
+    else if (bouton.dataset.choix === choix) marquerProposition(bouton, "incorrecte");
   });
 
   carte.querySelector(".chrono")?.classList.add("fige");
@@ -588,6 +853,9 @@ async function repondre(choix, zonePropositions, carte) {
   let message = "Bonne réponse !";
   if (resultat.tempsEcoule) message = `Temps écoulé — c'était ${resultat.bonneReponse}`;
   else if (!resultat.correcte) message = `Raté — c'était ${resultat.bonneReponse}`;
+  annoncer(resultat.correcte && !MODES[partie.mode]?.sansPoints
+    ? `Bonne réponse ! Plus ${resultat.points} points.`
+    : message.replace(" — ", ", "));
 
   const retour = el("div", "retour-reponse");
   const texte = el("span", `retour-texte ${resultat.correcte ? "gagne" : "perdu"}`, message);
@@ -596,10 +864,13 @@ async function repondre(choix, zonePropositions, carte) {
   if (resultat.correcte && !MODES[partie.mode]?.sansPoints) {
     const secondes = (resultat.dureeMs / 1000).toFixed(1).replace(".", ",");
     const points = el("span", "retour-points", `+${resultat.points} pts`);
-    points.appendChild(el("span", "retour-bonus",
-      ` dont +${resultat.bonusRapidite} rapidité (${secondes} s)`));
+    // Zoom : le niveau fait le barème, il n'y a pas de bonus de rapidité.
+    points.appendChild(el("span", "retour-bonus", resultat.niveauZoom
+      ? ` trouvé en ${secondes} s`
+      : ` dont +${resultat.bonusRapidite} rapidité (${secondes} s)`));
     retour.appendChild(points);
   }
+  devoilerZoom(carte, resultat);
 
   const boutons = el("div", "retour-actions");
 
@@ -637,7 +908,7 @@ async function repondre(choix, zonePropositions, carte) {
   ajouterSuiteReponse(zoneRetour, resultat, carte);
 
   suite.focus({ preventScroll: true });
-  retour.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  retour.scrollIntoView({ block: "nearest", behavior: defilement() });
 }
 
 /* Après la réponse (partie ou entraînement) : fiche de la marque, à quoi sert
@@ -656,10 +927,12 @@ function ajouterSuiteReponse(zoneRetour, resultat, carte) {
     zoneRetour.appendChild(fiche);
   }
 
-  // Pièces : à quoi sert la pièce, dans le même encadré que l'astuce des modèles.
+  // Pièces (à quoi sert la pièce) et terminologie (un exemple, une
+  // précision), dans le même encadré que l'astuce des modèles.
   if (resultat.explication) {
     const explication = el("p", "astuce");
-    explication.appendChild(el("strong", null, "À quoi ça sert : "));
+    const libelle = resultat.modeQuestion === "terminologie" ? "Le saviez-vous : " : "À quoi ça sert : ";
+    explication.appendChild(el("strong", null, libelle));
     explication.appendChild(document.createTextNode(resultat.explication));
     zoneRetour.appendChild(explication);
   }
@@ -672,13 +945,9 @@ function ajouterSuiteReponse(zoneRetour, resultat, carte) {
     zoneRetour.appendChild(astuce);
   }
 
-  // Le crédit n'apparaît qu'une fois la réponse donnée : le nom de l'auteur
-  // est souvent celui de la marque.
-  let credit = null;
-  try {
-    credit = JSON.parse(carte.dataset.credit || "{}");
-  } catch { credit = null; }
-  const blocCredit = construireCredit(credit);
+  // Le crédit n'arrive qu'avec la correction : le nom de l'auteur est
+  // souvent celui de la marque.
+  const blocCredit = construireCredit(resultat.credit);
   if (blocCredit) zoneRetour.appendChild(blocCredit);
 }
 
@@ -742,7 +1011,6 @@ function afficherQuestionImpossible(question) {
   carte.appendChild(corps);
   // Temps écoulé : ce qui a été tapé est envoyé (le serveur tranche).
   carte.insertBefore(construireChrono(question.tempsLimiteMs, () => repondreImpossible(champ.value, carte)), carte.firstChild);
-  carte.dataset.credit = JSON.stringify(question.credit || {});
 
   zone.replaceChildren(barre, jauge, carte);
   window.scrollTo({ top: 0 });
@@ -790,6 +1058,7 @@ async function repondreImpossible(saisie, carte) {
   if (trouve === 2) message = "Modèle trouvé !";
   else if (trouve === 1) message = `Marque trouvée — c'était ${resultat.bonneReponse}`;
   else if (resultat.tempsEcoule) message = `Temps écoulé — c'était ${resultat.bonneReponse}`;
+  annoncer(message.replace(" — ", ", "));
 
   const retour = el("div", "retour-reponse");
   retour.appendChild(el("span", `retour-texte ${trouve === 2 ? "gagne" : trouve === 1 ? "partiel" : "perdu"}`, message));
@@ -981,6 +1250,7 @@ async function initJeu(promesseUtilisateur) {
   partie.total = debut.question.total;
 
   document.title = `${debut.titre} — Auto Quiz`;
+  document.getElementById("titre-jeu").textContent = `Partie : ${libelleMode(debut.mode)}`;
   afficherQuestion(debut.question);
 }
 
@@ -1071,9 +1341,9 @@ function afficherQuestionEntrainement(question) {
 
   corps.appendChild(colonne);
   carte.appendChild(corps);
-  carte.dataset.credit = JSON.stringify(question.credit || {});
 
   zone.replaceChildren(barre, carte);
+  placerFocusEnonce(carte);
   if (entrainement.rappel) {
     zone.insertBefore(construireRappelSeance(entrainement.rappel), barre);
     entrainement.rappel = null;
@@ -1110,10 +1380,11 @@ async function repondreEntrainement(choix, zonePropositions, carte) {
 
   zonePropositions.querySelectorAll(".proposition").forEach((bouton) => {
     bouton.disabled = true;
-    if (bouton.dataset.choix === resultat.bonneReponse) bouton.classList.add("correcte");
-    else if (bouton.dataset.choix === choix) bouton.classList.add("incorrecte");
+    if (bouton.dataset.choix === resultat.bonneReponse) marquerProposition(bouton, "correcte");
+    else if (bouton.dataset.choix === choix) marquerProposition(bouton, "incorrecte");
   });
 
+  annoncer(resultat.correcte ? "Bonne réponse !" : `Raté, c'était ${resultat.bonneReponse}`);
   const retour = el("div", "retour-reponse");
   retour.appendChild(el("span", `retour-texte ${resultat.correcte ? "gagne" : "perdu"}`,
     resultat.correcte ? "Bonne réponse !" : `Raté — c'était ${resultat.bonneReponse}`));
@@ -1150,7 +1421,7 @@ async function repondreEntrainement(choix, zonePropositions, carte) {
   ajouterSuiteReponse(zoneRetour, resultat, carte);
 
   suite.focus({ preventScroll: true });
-  retour.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  retour.scrollIntoView({ block: "nearest", behavior: defilement() });
 }
 
 async function afficherBilanEntrainement() {
@@ -1246,6 +1517,32 @@ async function initEntrainement(promesseUtilisateur) {
 
 let modeClassement = "";
 
+/* Une ligne du classement. Sur téléphone, les colonnes « secondaires » sont
+   masquées et leur contenu passe en petit sous le nom du joueur. */
+function ligneClassement(ligne, rang, regions) {
+  const tr = el("tr");
+  const celluleRang = el("td");
+  const medailles = ["or", "argent", "bronze"];
+  celluleRang.appendChild(el("span", `rang ${medailles[rang - 1] || ""}`.trim(), String(rang)));
+  tr.appendChild(celluleRang);
+  const celluleJoueur = el("td", "cellule-joueur");
+  const drapeau = creerDrapeau(ligne.region, regions);
+  if (drapeau) celluleJoueur.appendChild(drapeau);
+  celluleJoueur.appendChild(el("span", "nom-joueur", ligne.nom));
+  const parties = `${ligne.parties_jouees} partie${ligne.parties_jouees > 1 ? "s" : ""}`;
+  const bonnes = `${ligne.total_bonnes} bonne${ligne.total_bonnes > 1 ? "s" : ""} réponse${ligne.total_bonnes > 1 ? "s" : ""}`;
+  celluleJoueur.appendChild(el("span", "detail-mobile", `${parties} · ${bonnes}`));
+  tr.appendChild(celluleJoueur);
+  if (ligne.moi) {
+    tr.classList.add("ligne-moi");
+    celluleJoueur.querySelector(".nom-joueur").after(el("span", "etiquette etiquette-moi", "vous"));
+  }
+  tr.appendChild(el("td", "cellule-score", `${ligne.meilleur_score} pts`));
+  tr.appendChild(el("td", "col-secondaire", String(ligne.parties_jouees)));
+  tr.appendChild(el("td", "col-secondaire", String(ligne.total_bonnes)));
+  return tr;
+}
+
 async function chargerClassement() {
   const zone = document.getElementById("zone-classement");
   if (!zone) return;
@@ -1272,32 +1569,44 @@ async function chargerClassement() {
     return;
   }
 
-  const table = el("table");
+  // Sur téléphone, les colonnes « secondaires » sont masquées et leur
+  // contenu passe en petit sous le nom du joueur : le tableau tient alors
+  // dans la largeur de l'écran, sans défilement horizontal.
+  const table = el("table", "table-classement");
   const entete = el("thead");
   const ligneEntete = el("tr");
-  ["", "Joueur", "Meilleur score", "Parties", "Bonnes réponses"].forEach((titre) => {
-    ligneEntete.appendChild(el("th", null, titre));
-  });
+  // Le rang n'a pas de libellé visible (les pastilles 1, 2, 3 suffisent à
+  // l'œil), mais un lecteur d'écran doit pouvoir nommer la colonne.
+  [["Rang", "visuellement-cache"], ["Joueur", ""], ["Meilleur score", ""], ["Parties", "col-secondaire"], ["Bonnes réponses", "col-secondaire"]]
+    .forEach(([titre, classe]) => {
+      const th = el("th", null);
+      th.scope = "col";
+      if (classe === "visuellement-cache") th.appendChild(el("span", classe, titre));
+      else {
+        if (classe) th.className = classe;
+        th.textContent = titre;
+      }
+      ligneEntete.appendChild(th);
+    });
   entete.appendChild(ligneEntete);
   table.appendChild(entete);
 
   const corps = el("tbody");
-  lignes.forEach((ligne, index) => {
-    const tr = el("tr");
-    const celluleRang = el("td");
-    const medailles = ["or", "argent", "bronze"];
-    celluleRang.appendChild(el("span", `rang ${medailles[index] || ""}`.trim(), String(index + 1)));
-    tr.appendChild(celluleRang);
-    const celluleJoueur = el("td", "cellule-joueur");
-    const drapeau = creerDrapeau(ligne.region, regions);
-    if (drapeau) celluleJoueur.appendChild(drapeau);
-    celluleJoueur.appendChild(document.createTextNode(ligne.nom));
-    tr.appendChild(celluleJoueur);
-    tr.appendChild(el("td", null, `${ligne.meilleur_score} pts`));
-    tr.appendChild(el("td", null, String(ligne.parties_jouees)));
-    tr.appendChild(el("td", null, String(ligne.total_bonnes)));
-    corps.appendChild(tr);
-  });
+  lignes.forEach((ligne, index) => corps.appendChild(ligneClassement(ligne, index + 1, regions)));
+
+  // Joueur connecté absent des 50 premiers : sa position, après « … ».
+  if (lireJeton() && !lignes.some((ligne) => ligne.moi)) {
+    try {
+      const moi = await api(`/classement/moi${modeClassement ? `?mode=${modeClassement}` : ""}`);
+      if (moi) {
+        const separation = el("tr", "ligne-separation");
+        const cellule = el("td", null, "…");
+        cellule.colSpan = 5;
+        separation.appendChild(cellule);
+        corps.append(separation, ligneClassement(moi, moi.rang, regions));
+      }
+    } catch { /* pas de position à montrer */ }
+  }
   table.appendChild(corps);
 
   const cadre = el("div", "table-wrapper");
@@ -1340,6 +1649,45 @@ function carteStat(valeur, libelle) {
   return carte;
 }
 
+/* Onglets du profil (Progression, Badges, Paramètres) : une seule partie à
+   la fois, la page reste courte. L'onglet ouvert suit l'adresse
+   (profil.html#badges), pour y revenir ou y envoyer un lien. Clavier :
+   flèches gauche et droite, Début et Fin, comme des onglets classiques. */
+function initOngletsProfil() {
+  const liste = document.querySelector(".onglets-profil");
+  if (!liste) return;
+  const onglets = [...liste.querySelectorAll('[role="tab"]')];
+  const nomDe = (onglet) => onglet.id.replace("onglet-", "");
+
+  const ouvrir = (onglet, { focus = false, adresse = true } = {}) => {
+    for (const autre of onglets) {
+      const actif = autre === onglet;
+      autre.setAttribute("aria-selected", String(actif));
+      autre.tabIndex = actif ? 0 : -1;
+      document.getElementById(autre.getAttribute("aria-controls")).hidden = !actif;
+    }
+    if (focus) onglet.focus();
+    if (adresse) history.replaceState(null, "", `#${nomDe(onglet)}`);
+  };
+
+  onglets.forEach((onglet, i) => {
+    onglet.addEventListener("click", () => ouvrir(onglet));
+    onglet.addEventListener("keydown", (evenement) => {
+      const cible = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: onglets.length - 1 }[evenement.key];
+      if (cible === undefined) return;
+      evenement.preventDefault();
+      ouvrir(onglets[(cible + onglets.length) % onglets.length], { focus: true });
+    });
+  });
+
+  const depuisAdresse = () => {
+    const demande = onglets.find((o) => `#${nomDe(o)}` === location.hash);
+    ouvrir(demande || onglets[0], { adresse: false });
+  };
+  window.addEventListener("hashchange", depuisAdresse);
+  depuisAdresse();
+}
+
 async function initProfil(utilisateur) {
   const zone = document.getElementById("stats-globales");
   if (!zone) return;
@@ -1350,7 +1698,11 @@ async function initProfil(utilisateur) {
   }
 
   document.getElementById("titre-profil").textContent = `Profil de ${utilisateur.nom}`;
+  initOngletsProfil();
   initFormulaireRegion(utilisateur);
+  initFormulairePseudonyme(utilisateur);
+  initFormulaireMotDePasse(utilisateur);
+  initFormulaireSuppression(utilisateur);
   initProgression();
   initBadges();
 
@@ -1398,6 +1750,8 @@ async function initProfil(utilisateur) {
   }
 
   const zoneRecentes = document.getElementById("parties-recentes");
+  // Pas de partie : le titre seul, sans rien dessous, faisait vide.
+  document.getElementById("titre-recentes").hidden = !stats.recentes.length;
   if (!stats.recentes.length) {
     zoneRecentes.replaceChildren();
     return;
@@ -1797,8 +2151,38 @@ async function initBadges() {
     `${obtenus} badge${obtenus > 1 ? "s" : ""} sur ${badges.length} marques   ${decompte}. `
     + `Logos d'une même marque à trouver : ${regle}.`;
 
+  // Les plus beaux d'abord : or, argent, bronze, puis les marques les plus
+  // proches de leur prochain palier.
+  const rang = { or: 3, argent: 2, bronze: 1 };
+  const avancement = (b) => (b.prochain ? b.bonnes / b.prochain.seuil : 1);
+  badges.sort((a, b) => (rang[b.palier] || 0) - (rang[a.palier] || 0)
+    || avancement(b) - avancement(a) || a.marque.localeCompare(b.marque, "fr"));
+
+  // Deux rangées seulement, puis « Voir les N badges » : 64 cartes d'un coup
+  // allongeaient la page du profil pour rien.
+  const bouton = el("button", "btn btn-secondary voir-badges");
+  bouton.type = "button";
+  grille.after(bouton);
+  let deplie = false;
+  const colonnes = () => getComputedStyle(grille).gridTemplateColumns.split(" ").filter(Boolean).length || 1;
+  const replier = () => {
+    const cartes = [...grille.querySelectorAll(".badge")];
+    const limite = colonnes() * 2;
+    cartes.forEach((carte, i) => { carte.hidden = !deplie && i >= limite; });
+    bouton.hidden = cartes.length <= limite;
+    bouton.textContent = deplie ? "Réduire" : `Voir les ${cartes.length} badges`;
+    bouton.setAttribute("aria-expanded", String(deplie));
+  };
+  bouton.addEventListener("click", () => {
+    deplie = !deplie;
+    replier();
+    if (!deplie) grille.scrollIntoView({ block: "nearest" });
+  });
+  new ResizeObserver(() => replier()).observe(grille);
+
   let filtre = "tous";
   const afficher = () => {
+    deplie = false;
     const visibles = badges.filter((b) =>
       filtre === "tous" || (filtre === "obtenus" ? b.palier : !b.palier));
     if (!visibles.length) {
@@ -1811,9 +2195,11 @@ async function initBadges() {
         lien: filtre === "obtenus" ? "index.html" : null,
         libelleLien: "Jouer",
       }));
+      bouton.hidden = true;
       return;
     }
     grille.replaceChildren(...visibles.map(carteBadge));
+    replier();
   };
 
   const zoneFiltre = document.getElementById("filtre-badges");
@@ -1857,6 +2243,137 @@ function initFormulaireRegion(utilisateur) {
     }
     bouton.disabled = false;
   });
+}
+
+/* Section « Mon compte » du profil. Les modifications passent par l'API
+   des comptes de PocketBase (collection users), dont les règles n'autorisent
+   un joueur qu'à modifier son propre compte, et jamais son rôle. */
+function initFormulairePseudonyme(utilisateur) {
+  const formulaire = document.getElementById("form-pseudonyme");
+  if (!formulaire) return;
+  const champ = formulaire.elements.nom;
+  champ.value = utilisateur.nom;
+
+  formulaire.addEventListener("submit", async (evenement) => {
+    evenement.preventDefault();
+    const nom = champ.value.trim();
+    if (nom === utilisateur.nom) {
+      toast("C'est déjà votre pseudonyme.");
+      return;
+    }
+    const bouton = formulaire.querySelector("button[type='submit']");
+    bouton.disabled = true;
+    try {
+      const compte = await api(`/api/collections/users/records/${utilisateur.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ name: nom }),
+      });
+      utilisateur.nom = compte.name;
+      champ.value = compte.name;
+      document.getElementById("titre-profil").textContent = `Profil de ${compte.name}`;
+      toast("Pseudonyme changé.", "succes");
+    } catch (erreur) {
+      toast(erreur.message, "erreur");
+    }
+    bouton.disabled = false;
+  });
+}
+
+/* Changer de mot de passe : PocketBase exige l'ancien, puis invalide toutes
+   les sessions du compte (jetons). On se reconnecte aussitôt avec le nouveau
+   mot de passe, pour que le joueur reste connecté sur cet appareil ; ses
+   autres appareils, eux, sont déconnectés. */
+function initFormulaireMotDePasse(utilisateur) {
+  const formulaire = document.getElementById("form-mot-de-passe");
+  if (!formulaire) return;
+  const { actuel, nouveau, confirmation } = formulaire.elements;
+
+  formulaire.addEventListener("submit", async (evenement) => {
+    evenement.preventDefault();
+    if (nouveau.value !== confirmation.value) {
+      toast("Les deux mots de passe ne correspondent pas.", "erreur");
+      confirmation.focus();
+      return;
+    }
+    if (nouveau.value === actuel.value) {
+      toast("Le nouveau mot de passe doit être différent de l'actuel.", "erreur");
+      nouveau.focus();
+      return;
+    }
+    const bouton = formulaire.querySelector("button[type='submit']");
+    bouton.disabled = true;
+    try {
+      const compte = await api(`/api/collections/users/records/${utilisateur.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          oldPassword: actuel.value,
+          password: nouveau.value,
+          passwordConfirm: confirmation.value,
+        }),
+      });
+      await seConnecter(compte.email, nouveau.value);
+      formulaire.reset();
+      toast("Mot de passe changé.", "succes");
+    } catch (erreur) {
+      toast(erreur.message, "erreur");
+    }
+    bouton.disabled = false;
+  });
+}
+
+/* Supprimer son compte. Irréversible : le bouton reste grisé tant que
+   « SUPPRIMER » n'est pas tapé, et le mot de passe est vérifié par le serveur
+   avant la suppression (une session restée ouverte ne suffit pas). Les
+   parties, badges et données d'entraînement partent avec le compte
+   (suppression en cascade). */
+function initFormulaireSuppression(utilisateur) {
+  const formulaire = document.getElementById("form-suppression");
+  if (!formulaire) return;
+  const { confirmation, motDePasse } = formulaire.elements;
+  const bouton = formulaire.querySelector("button[type='submit']");
+  confirmation.addEventListener("input", () => {
+    bouton.disabled = confirmation.value.trim() !== "SUPPRIMER";
+  });
+
+  formulaire.addEventListener("submit", async (evenement) => {
+    evenement.preventDefault();
+    if (confirmation.value.trim() !== "SUPPRIMER") return;
+    bouton.disabled = true;
+    try {
+      const compte = await api(`/api/collections/users/records/${utilisateur.id}`);
+      try {
+        await api("/api/collections/users/auth-with-password", {
+          method: "POST",
+          body: JSON.stringify({ identity: compte.email, password: motDePasse.value }),
+        });
+      } catch {
+        throw new Error("Mot de passe incorrect : le compte n'a pas été supprimé.");
+      }
+      await api(`/api/collections/users/records/${utilisateur.id}`, { method: "DELETE" });
+    } catch (erreur) {
+      toast(erreur.message, "erreur");
+      bouton.disabled = false;
+      return;
+    }
+    ecrireJeton("");
+    messageDiffere("Votre compte a été supprimé. À bientôt !");
+    window.location.href = "index.html";
+  });
+}
+
+/* Message à afficher sur la page suivante, après une redirection (le toast
+   de la page quittée disparaîtrait avec elle). */
+function messageDiffere(texte) {
+  try { sessionStorage.setItem("message_differe", texte); } catch { /* navigation privée */ }
+}
+
+function afficherMessageDiffere() {
+  let texte = null;
+  try {
+    texte = sessionStorage.getItem("message_differe");
+    sessionStorage.removeItem("message_differe");
+  } catch { texte = null; }
+  if (texte) toast(texte, "succes");
 }
 
 /* ==========================================================================
@@ -2315,7 +2832,7 @@ function afficherPaginationAdmin(pages) {
   const aller = (numero) => {
     admin.page = numero;
     afficherAdmin();
-    document.querySelector(".table-admin").scrollIntoView({ block: "start", behavior: "smooth" });
+    document.querySelector(".table-admin").scrollIntoView({ block: "start", behavior: defilement() });
   };
   const bouton = (libelle, numero, desactive) => {
     const b = el("button", "btn btn-secondary", libelle);
@@ -2461,6 +2978,19 @@ function initOngletsAdmin() {
     }
   };
   for (const [cle, onglet] of Object.entries(onglets)) onglet.addEventListener("click", () => ouvrir(cle));
+  // Clavier, comme des onglets classiques : flèches gauche / droite, Début
+  // et Fin passent d'un onglet à l'autre (un seul est dans l'ordre de Tab).
+  const cles = Object.keys(onglets);
+  document.querySelector(".onglets-admin").addEventListener("keydown", (evenement) => {
+    const actuel = cles.findIndex((cle) => onglets[cle] === document.activeElement);
+    if (actuel === -1) return;
+    const cible = { ArrowRight: actuel + 1, ArrowLeft: actuel - 1, Home: 0, End: cles.length - 1 }[evenement.key];
+    if (cible === undefined) return;
+    evenement.preventDefault();
+    const cle = cles[(cible + cles.length) % cles.length];
+    ouvrir(cle);
+    onglets[cle].focus();
+  });
   ouvrir(location.hash === "#joueurs" ? "joueurs" : "questions");
 }
 
@@ -2632,15 +3162,32 @@ function initSon() {
   bouton.type = "button";
   bouton.id = "bascule-son";
 
+  // Les navigateurs bloquent le son jusqu'au premier clic ou à la première
+  // touche sur la page (survoler ne compte pas). D'ici là, le son n'est pas
+  // coupé mais « en attente » : l'icône le dit, au lieu d'afficher 🔊.
+  const enAttente = () => !sonCoupe() && !contexteAudioPret();
+
   const afficher = () => {
     const coupe = sonCoupe();
-    bouton.textContent = coupe ? "🔇" : "🔊";
+    bouton.textContent = coupe ? "🔇" : enAttente() ? "🔈" : "🔊";
+    // Libellé fixe, état dans aria-pressed : un lecteur d'écran annonce
+    // « Couper le son, bouton enfoncé » quand le son est coupé. Changer aussi
+    // le libellé donnait des annonces contradictoires.
     bouton.setAttribute("aria-pressed", String(coupe));
-    bouton.setAttribute("aria-label", coupe ? "Remettre le son" : "Couper le son");
-    bouton.title = coupe ? "Son coupé" : "Son activé";
+    bouton.setAttribute("aria-label", "Couper le son");
+    bouton.title = coupe ? "Son coupé"
+      : enAttente() ? "Son en attente : cliquez pour l'activer" : "Son activé";
+    bouton.dataset.attente = String(enAttente());
   };
 
   bouton.addEventListener("click", () => {
+    // En attente : ce clic débloque le son (écouteur du document, avant
+    // celui-ci) ; il ne doit pas le couper en plus.
+    if (bouton.dataset.attente === "true") {
+      jouerSon("bonne");
+      afficher();
+      return;
+    }
     const coupe = !sonCoupe();
     try {
       if (coupe) localStorage.setItem("son", "coupe");
@@ -2651,6 +3198,8 @@ function initSon() {
     if (!coupe) jouerSon("bonne");
   });
 
+  initAudioFeu(); // déjà fait par le logo, sans double écoute
+  document.addEventListener("son-deverrouille", afficher);
   afficher();
   theme.before(bouton);
 }
@@ -2785,10 +3334,16 @@ const audioFeu = { contexte: null };
 function deverrouillerAudio() {
   const Contexte = window.AudioContext || window.webkitAudioContext;
   if (!Contexte) return;
-  if (!audioFeu.contexte) audioFeu.contexte = new Contexte();
+  if (!audioFeu.contexte) {
+    audioFeu.contexte = new Contexte();
+    // Le bouton du son passe de « en attente » à « activé ».
+    audioFeu.contexte.addEventListener("statechange",
+      () => document.dispatchEvent(new Event("son-deverrouille")));
+  }
   if (audioFeu.contexte.state === "suspended") audioFeu.contexte.resume().catch(() => {});
   chargerFichierSupra(audioFeu.contexte);
   chargerCoupsDeFeu(audioFeu.contexte);
+  chargerFichierTurbo(audioFeu.contexte);
   preparerMoteurSupra();
 }
 
@@ -3256,6 +3811,147 @@ function jouerSonSupra() {
   return () => couper();
 }
 
+/* ---- Turbo qui se charge pendant que l'aiguille monte ----
+   Entre le début du survol et l'arrivée de la voiture, l'aiguille du
+   compteur monte pendant 4,4 s sans un bruit. Le turbo se charge pendant
+   ce temps : un sifflement de plus en plus aigu et un souffle d'air, qui
+   suivent la courbe de l'aiguille (elle accélère de plus en plus, comme le
+   turbo qui prend de la pression). */
+const CHARGE_TURBO = {
+  // Mêmes valeurs que la transition CSS de l'aiguille (.logo.regime-monte).
+  dureeS: 4.4,
+  courbe: [0.55, 0, 0.9, 0.6],
+  sifflement: [900, 4200],   // Hz, du début à la fin de la charge
+  souffle: [500, 3400],      // Hz, bande du souffle d'air
+  regime: [38, 105],         // Hz, grondement du moteur (ralenti → haut régime)
+};
+
+/** Courbe de Bézier CSS (x1, y1, x2, y2) échantillonnée en n points : pour
+    chaque instant (x de 0 à 1), l'avancement y. Même calcul que le
+    navigateur pour cubic-bezier(), par dichotomie sur x. */
+function echantillonnerBezier([x1, y1, x2, y2], n) {
+  const coord = (a, b, u) => 3 * a * u * (1 - u) ** 2 + 3 * b * u * u * (1 - u) + u ** 3;
+  return Array.from({ length: n }, (_, i) => {
+    const x = i / (n - 1);
+    let bas = 0, haut = 1;
+    for (let k = 0; k < 30; k++) {
+      const milieu = (bas + haut) / 2;
+      if (coord(x1, x2, milieu) < x) bas = milieu; else haut = milieu;
+    }
+    return coord(y1, y2, (bas + haut) / 2);
+  });
+}
+
+/** Valeur qui suit la courbe de l'aiguille entre debut et fin, de t0 à
+    t0 + dureeS. */
+function suivreAiguille(parametre, debut, fin, t0, dureeS) {
+  const courbe = echantillonnerBezier(CHARGE_TURBO.courbe, 64).map((y) => debut + (fin - debut) * y);
+  parametre.setValueAtTime(debut, t0);
+  parametre.setValueCurveAtTime(Float32Array.from(courbe), t0, dureeS);
+}
+
+/** Joue la charge du turbo sur « sortie », de t0 à t0 + dureeS. */
+function jouerChargeTurbo(contexte, t0, sortie, dureeS = CHARGE_TURBO.dureeS) {
+  const { sifflement, souffle } = CHARGE_TURBO;
+  const extinction = contexte.createGain();
+  extinction.connect(sortie);
+  sortie = extinction;
+
+  // Sifflement : un son pur qui monte, discret, avec un léger vibrato (les
+  // aubes de la turbine ne tournent jamais parfaitement rond).
+  const son = contexte.createOscillator();
+  son.type = "sine";
+  suivreAiguille(son.frequency, sifflement[0], sifflement[1], t0, dureeS);
+  const vibrato = contexte.createOscillator();
+  vibrato.frequency.value = 7;
+  const ampleurVibrato = contexte.createGain();
+  ampleurVibrato.gain.value = 12;
+  vibrato.connect(ampleurVibrato).connect(son.frequency);
+  const volumeSon = contexte.createGain();
+  suivreAiguille(volumeSon.gain, 0.0001, 0.045, t0, dureeS);
+  son.connect(volumeSon).connect(sortie);
+
+  // Souffle : du bruit blanc dans une bande étroite qui monte aussi, de plus
+  // en plus fort (l'air aspiré par le turbo).
+  const air = bruitBlanc(contexte, dureeS + 0.4);
+  const bande = contexte.createBiquadFilter();
+  bande.type = "bandpass";
+  bande.Q.value = 9;
+  suivreAiguille(bande.frequency, souffle[0], souffle[1], t0, dureeS);
+  const volumeAir = contexte.createGain();
+  suivreAiguille(volumeAir.gain, 0.0001, 0.11, t0, dureeS);
+  air.connect(bande).connect(volumeAir).connect(sortie);
+
+  // Moteur : un grondement grave qui prend des tours avec l'aiguille.
+  const moteur = contexte.createOscillator();
+  moteur.type = "sawtooth";
+  suivreAiguille(moteur.frequency, CHARGE_TURBO.regime[0], CHARGE_TURBO.regime[1], t0, dureeS);
+  const etouffe = contexte.createBiquadFilter();
+  etouffe.type = "lowpass";
+  etouffe.Q.value = 2;
+  suivreAiguille(etouffe.frequency, 220, 900, t0, dureeS);
+  const volumeMoteur = contexte.createGain();
+  suivreAiguille(volumeMoteur.gain, 0.02, 0.09, t0, dureeS);
+  moteur.connect(etouffe).connect(volumeMoteur).connect(sortie);
+
+  // À l'arrivée de la voiture, la charge s'efface en 0,2 s sous le son du
+  // passage, au lieu de s'arrêter net (clic).
+  const fin = t0 + dureeS;
+  // Le fondu passe par son propre volume : posé sur les volumes qui suivent
+  // déjà l'aiguille, le navigateur le refuse (il chevauche leur courbe).
+  extinction.gain.setTargetAtTime(0, fin, 0.06);
+  for (const source of [son, vibrato, air, moteur]) {
+    source.start(t0);
+    source.stop(fin + 0.4);
+  }
+}
+
+/* Vrai turbo : fin de montée en régime d'une Peugeot 406 Turbo, puis le
+   « pschitt » de sa dump valve (nick7100, CC BY 3.0, voir le README). Le
+   fichier dure 2,7 s : il démarre en fin de montée de l'aiguille, pour que
+   le « pschitt » tombe pile à l'arrivée de la voiture. */
+const FICHIER_TURBO = {
+  chemin: "assets/sons/turbo.mp3",
+  pschittS: 1.68, // instant du « pschitt » dans le fichier
+  volume: 0.45,   // le fichier est normalisé fort : on le baisse (~ -7 dB)
+};
+
+/** Décode le fichier une fois (audioFeu.turbo) ; null s'il manque ou si le
+    navigateur ne le lit pas : la charge synthétisée prend alors le relais. */
+function chargerFichierTurbo(contexte) {
+  if (audioFeu.chargementTurbo) return;
+  audioFeu.chargementTurbo = fetch(FICHIER_TURBO.chemin, { cache: "force-cache" })
+    .then((reponse) => (reponse.ok ? reponse.arrayBuffer() : null))
+    .then((donnees) => (donnees ? contexte.decodeAudioData(donnees) : null))
+    .then((tampon) => { audioFeu.turbo = tampon; })
+    .catch(() => { audioFeu.turbo = null; });
+}
+
+/** Joue le vrai turbo : t0 est le début de la montée de l'aiguille. */
+function jouerFichierTurbo(contexte, tampon, t0, sortie) {
+  const arrivee = (EASTER_EGG.allumageMs - EASTER_EGG.attenteMs) / 1000;
+  const source = contexte.createBufferSource();
+  source.buffer = tampon;
+  const volume = contexte.createGain();
+  volume.gain.value = FICHIER_TURBO.volume;
+  source.connect(volume).connect(sortie);
+  source.start(t0 + Math.max(0, arrivee - FICHIER_TURBO.pschittS));
+}
+
+/** Lance la charge du turbo, si le son est permis et déverrouillé. La
+    fonction renvoyée l'éteint en fondu (souris qui quitte le logo). */
+function chargerTurbo() {
+  if (sonCoupe()) return () => {};
+  const contexte = contexteAudioPret();
+  if (!contexte) return () => {};
+  const sortieGenerale = contexte.createGain();
+  sortieGenerale.connect(contexte.destination);
+  const t0 = contexte.currentTime + 0.02;
+  if (audioFeu.turbo) jouerFichierTurbo(contexte, audioFeu.turbo, t0, sortieGenerale);
+  else jouerChargeTurbo(contexte, t0, sortieGenerale);
+  return () => fondreAuSilence(contexte, sortieGenerale);
+}
+
 /** Fondu vers le silence en ~0,6 s, puis le passage est débranché : les
     sons programmés pour plus tard ne s'entendent plus. */
 function fondreAuSilence(contexte, sortieGenerale) {
@@ -3356,11 +4052,16 @@ function initLogoEnFeu() {
   let allumage = null;
   let arreterVoiture = () => {};
   let arreterSon = () => {};
+  let arreterTurbo = () => {};
   let arreterDetonations = () => {};
 
   logo.addEventListener("pointerenter", (evenement) => {
     if (evenement.pointerType !== "mouse") return;
-    montee = setTimeout(() => logo.classList.add("regime-monte"), EASTER_EGG.attenteMs);
+    montee = setTimeout(() => {
+      logo.classList.add("regime-monte");
+      // Le turbo se charge pendant que l'aiguille monte.
+      arreterTurbo = chargerTurbo();
+    }, EASTER_EGG.attenteMs);
     allumage = setTimeout(() => {
       logo.classList.add("rupteur");
       programmerBraises(creerFlammes(entete));
@@ -3379,8 +4080,10 @@ function initLogoEnFeu() {
     arreterVoiture();
     // Le son s'éteint en fondu au lieu de continuer jusqu'au bout.
     arreterSon();
+    arreterTurbo();
     arreterDetonations();
     arreterSon = () => {};
+    arreterTurbo = () => {};
     arreterDetonations = () => {};
   });
 }
@@ -3496,6 +4199,7 @@ async function initEtatSession() {
 document.addEventListener("DOMContentLoaded", () => {
   initSon();
   initTheme();
+  afficherMessageDiffere();
   initMenuMobile();
   initMenuJouer();
   initLogoEnFeu();

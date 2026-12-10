@@ -18,6 +18,10 @@ const MODES = {
     titre: "Terminologie", question: "Quel terme correspond à cette définition ?",
     coefficient: 0, sansPoints: true,
   },
+  // Mélange de logos, de pièces et de modèles (quiz/zoom.js) : chaque
+  // question garde l'énoncé de son épreuve. Pas de questions propres, donc
+  // pas d'entraînement.
+  zoom: { titre: "Zoom", question: "Qu'est-ce que c'est ?", coefficient: 1, melange: true },
 };
 /* Réponses à ne jamais proposer ensemble : la photo de l'une montre aussi
    l'autre (sur celle du piston, on voit les bielles), le joueur aurait raison
@@ -194,10 +198,11 @@ function preparerTirage(app, mode, region) {
   const toutesReponses = [...new Set(actives.map((r) => r.getString("reponse")))];
   // Mauvaises réponses : d'abord les leurres choisis pour la question (modèles
   // proches), puis d'autres réponses du mode, de même initiale si possible.
-  // Pièces : mauvaises réponses de la même famille que l'indice affiché
-  // (« Synchronisation »…), sinon l'indice suffirait à éliminer les autres ;
-  // puis du même modèle 3D (pas de « Roue » pour une pièce du moteur) ; puis
-  // n'importe quelle pièce. Jamais deux réponses que la photo confond
+  // Pièces et terminologie : mauvaises réponses de la même famille que
+  // l'indice affiché (« Synchronisation », « Suralimentation »…), sinon
+  // l'indice suffirait à éliminer les autres ; puis, pour les pièces, du même
+  // modèle 3D (pas de « Roue » pour une pièce du moteur) ; puis n'importe
+  // quelle réponse de l'épreuve. Jamais deux réponses que la photo confond
   // (piston et bielle).
   const famille = (r) => r.getString("indice");
   const groupe = (r) => (anatomieDe(r) || {}).modele || "";
@@ -213,7 +218,7 @@ function preparerTirage(app, mode, region) {
   };
   const reponsesDeLaFamille = parCle(famille);
   const reponsesDuGroupe = parCle(groupe);
-  const leurresPiece = (question) => {
+  const leurresParFamille = (question) => {
     const bonne = question.getString("reponse");
     const interdites = new Set([bonne].concat(CONFUSIONS[bonne] || []));
     const choisies = [];
@@ -231,7 +236,7 @@ function preparerTirage(app, mode, region) {
     return choisies;
   };
   const leurresDeQuestion = (question) => {
-    if (mode === "piece") return leurresPiece(question);
+    if (mode === "piece" || mode === "terminologie") return leurresParFamille(question);
     const bonne = question.getString("reponse");
     const propres = melanger(leurresDe(question).filter((r) => r !== bonne));
     const autres = leurresParInitiale(mode, bonne, toutesReponses)
@@ -266,6 +271,7 @@ function questionPublique(question, qp, partie) {
     affichageMs: impossible ? 1000 : null,
     position: qp.getInt("position"),
     total: partie.getInt("nb_questions"),
+    mode: question.getString("mode"),
     question: MODES[question.getString("mode")].question,
     // Terminologie : pas d'image, la définition tient lieu d'énoncé.
     image: question.getString("image")
@@ -278,11 +284,28 @@ function questionPublique(question, qp, partie) {
     // lancées avant l'ajout des régions n'en ont pas.
     difficulte: qp.getInt("difficulte") || question.getInt("difficulte"),
     tempsLimiteMs: DUREE_MAX_QUESTION_MS,
-    credit: {
-      licence: question.getString("licence"),
-      auteur: question.getString("auteur"),
-      source: question.getString("source"),
-    },
+    // Zoom : nombre de niveaux et durée de chaque palier, pour l'affichage
+    // (le serveur reste seul juge du niveau atteint).
+    zoom: partie.getString("mode") === "zoom" ? (() => {
+      const zoom = require(`${__hooks}/quiz/zoom.js`);
+      const { niveaux, paliersMs, points } = zoom.ZOOM;
+      // Cadrages de l'image, pour un recul continu d'une image à l'autre :
+      // de la géométrie seulement, rien qui trahisse la réponse.
+      return { niveaux, paliersMs, points, cadres: zoom.cadresDe(question) };
+    })() : null,
+    // Pas de crédit ici : l'auteur d'un logo est souvent la marque elle-même
+    // (« Koenigsegg Automotive AB ») et le lien contient le nom du fichier.
+    // Il part avec la correction (creditDe).
+  };
+}
+
+/** Auteur, licence et source de l'image, à n'envoyer qu'avec la correction :
+    ils donnent souvent la réponse. */
+function creditDe(question) {
+  return {
+    licence: question.getString("licence"),
+    auteur: question.getString("auteur"),
+    source: question.getString("source"),
   };
 }
 
@@ -325,7 +348,7 @@ module.exports = {
   MODES, DIFFICULTES, CONFUSIONS, NB_QUESTIONS, NB_PROPOSITIONS, POINTS_BASE, BONUS_RAPIDITE_MAX,
   DUREE_MAX_QUESTION_MS, TOLERANCE_RESEAU_MS, PALIERS_BADGES,
   palierAtteint, prochainPalier, bonnesParMarque,
-  erreur, joueur, estAdmin, melanger, infosDe, anatomieDe, lienRevision, leurresDe, leurresParInitiale,
+  erreur, joueur, estAdmin, melanger, infosDe, creditDe, anatomieDe, lienRevision, leurresDe, leurresParInitiale,
   preparerTirage, propositionsDe, questionPublique,
   partieDe,
   questionCourante, lignes,

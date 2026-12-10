@@ -13,7 +13,8 @@ routerAdd("POST", "/api/quiz/entrainement", (e) => {
   if (!j) return q.erreur(e, 401, "Connectez-vous pour vous entraîner : vos questions à revoir sont gardées d'une séance à l'autre.");
 
   const modes = String((e.requestInfo().body || {}).modes || "toutes").trim();
-  if (modes !== "toutes" && !q.MODES[modes]) return q.erreur(e, 400, "Épreuve inconnue.");
+  // Le Zoom mélange les autres épreuves : il n'a pas d'entraînement à lui.
+  if (modes !== "toutes" && (!q.MODES[modes] || q.MODES[modes].melange)) return q.erreur(e, 400, "Épreuve inconnue.");
   if (!ent.modesDisponibles($app, modes).length) {
     return q.erreur(e, 409, "Pas encore de questions dans cette épreuve.");
   }
@@ -124,7 +125,11 @@ routerAdd("POST", "/api/quiz/entrainement/reponse", (e) => {
       niveau,
       badgeDebloque,
       revision: q.lienRevision(question),
+      // Épreuve de la question : le libellé de l'explication en dépend
+      // (« À quoi ça sert » pour une pièce, « Le saviez-vous » pour un terme).
+      modeQuestion: question.getString("mode"),
       explication: question.getString("explication") || null,
+      credit: q.creditDe(question),
       infos: q.infosDe(question),
       astuce: question.getString("astuce") || null,
       seance: ent.seanceDe(tx, etat),

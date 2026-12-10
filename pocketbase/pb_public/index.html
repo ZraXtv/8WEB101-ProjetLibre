@@ -50,14 +50,22 @@
     <div class="conteneur">
       <section class="hero-accueil">
         <h1>Faites <span class="surligne">le plein</span> de culture automobile</h1>
-        <p id="intro-partie"><span id="intro-epreuves">Quatre épreuves</span><span id="intro-suite"> pour tester vos connaissances
+        <p id="intro-partie"><span id="intro-epreuves">Cinq épreuves</span><span id="intro-suite"> pour tester vos connaissances
            automobiles : les logos des marques, les modèles emblématiques, les pièces
-           sous le capot et le vocabulaire.</span></p>
+           sous le capot, le vocabulaire, et le Zoom, où l'image se dévoile peu à peu.</span></p>
         <p id="intro-entrainement" hidden>Entraînement libre, sans points ni chrono : la
            difficulté suit vos réussites, et les questions ratées reviennent jusqu'à ce
            que vous les sachiez.</p>
 
         <div class="choix-jeu">
+          <!-- Partie classée ou entraînement : visible ici, pas seulement dans le
+               petit menu de « Jouer ». -->
+          <div class="choix-type" id="choix-type" role="group" aria-label="Type de jeu">
+            <button type="button" data-type="partie" aria-pressed="true"
+                    title="Points, chrono et classement">Partie classée</button>
+            <button type="button" data-type="entrainement" aria-pressed="false"
+                    title="Sans points ni chrono, à votre rythme">Entraînement</button>
+          </div>
           <div class="choix-difficulte" id="choix-difficulte" role="group"
                aria-label="Choisir la difficulté"></div>
           <button type="button" class="btn btn-primary btn-large" id="entrainement-tout" hidden>

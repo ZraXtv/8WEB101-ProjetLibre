@@ -53,53 +53,113 @@
         <p id="sous-titre-profil"></p>
       </div>
 
-      <section class="carte carte-region" aria-labelledby="titre-region">
-        <h2 id="titre-region">Ma région</h2>
-        <form id="form-region" class="formulaire">
-          <label for="region">Région</label>
-          <select id="region" name="region">
-            <option value="">Non précisée</option>
-          </select>
-          <p class="note">La difficulté des logos s'adapte à votre région : une marque
-            courante chez vous devient une question facile, et rapporte moins de points.</p>
-          <button type="submit">Enregistrer</button>
-        </form>
-      </section>
-
       <div class="grille-stats" id="stats-globales"></div>
 
-      <section class="section-progression" aria-labelledby="titre-progression">
-        <div class="entete-badges">
-          <div>
-            <h2 id="titre-progression">Ma progression</h2>
-            <p class="note" id="resume-progression"></p>
+      <!-- Onglets : une seule partie du profil à la fois, la page reste courte. -->
+      <div class="onglets-profil" role="tablist" aria-label="Sections du profil">
+        <button type="button" role="tab" id="onglet-progression" aria-controls="panneau-progression" aria-selected="true">Progression</button>
+        <button type="button" role="tab" id="onglet-badges" aria-controls="panneau-badges" aria-selected="false" tabindex="-1">Badges</button>
+        <button type="button" role="tab" id="onglet-parametres" aria-controls="panneau-parametres" aria-selected="false" tabindex="-1">Paramètres</button>
+      </div>
+
+      <div class="panneau-profil" role="tabpanel" id="panneau-progression" aria-labelledby="onglet-progression">
+        <section class="section-progression" aria-labelledby="titre-progression">
+          <div class="entete-badges">
+            <div>
+              <h2 id="titre-progression">Ma progression</h2>
+              <p class="note" id="resume-progression"></p>
+            </div>
+            <div class="choix-difficulte filtre-badges" id="filtre-progression"
+                 role="group" aria-label="Choisir l'épreuve"></div>
           </div>
-          <div class="choix-difficulte filtre-badges" id="filtre-progression"
-               role="group" aria-label="Choisir l'épreuve"></div>
-        </div>
-        <div class="carte carte-progression">
-          <ul class="legende-progression" id="legende-progression"></ul>
-          <div class="zone-courbe" id="courbe-progression"></div>
-        </div>
-      </section>
-
-      <section class="section-badges" aria-labelledby="titre-badges">
-        <div class="entete-badges">
-          <div>
-            <h2 id="titre-badges">Mes badges</h2>
-            <p class="note" id="resume-badges"></p>
+          <div class="carte carte-progression">
+            <ul class="legende-progression" id="legende-progression"></ul>
+            <div class="zone-courbe" id="courbe-progression"></div>
           </div>
-          <div class="choix-difficulte filtre-badges" id="filtre-badges"
-               role="group" aria-label="Filtrer les badges"></div>
-        </div>
-        <div class="grille-badges" id="grille-badges"></div>
-      </section>
+        </section>
 
-      <h2>Par épreuve</h2>
-      <div id="stats-modes"></div>
+        <h2 class="titre-sous-section">Par épreuve</h2>
+        <div id="stats-modes"></div>
 
-      <h2>Parties récentes</h2>
-      <div id="parties-recentes"></div>
+        <h2 id="titre-recentes" class="titre-sous-section">Parties récentes</h2>
+        <div id="parties-recentes"></div>
+      </div>
+
+      <div class="panneau-profil" role="tabpanel" id="panneau-badges" aria-labelledby="onglet-badges" hidden>
+        <section class="section-badges" aria-labelledby="titre-badges">
+          <div class="entete-badges">
+            <div>
+              <h2 id="titre-badges">Mes badges</h2>
+              <p class="note" id="resume-badges"></p>
+            </div>
+            <div class="choix-difficulte filtre-badges" id="filtre-badges"
+                 role="group" aria-label="Filtrer les badges"></div>
+          </div>
+          <div class="grille-badges" id="grille-badges"></div>
+        </section>
+      </div>
+
+      <div class="panneau-profil" role="tabpanel" id="panneau-parametres" aria-labelledby="onglet-parametres" hidden>
+        <section class="carte carte-region" aria-labelledby="titre-region">
+          <h2 id="titre-region">Ma région</h2>
+          <form id="form-region" class="formulaire">
+            <label for="region">Région</label>
+            <select id="region" name="region">
+              <option value="">Non précisée</option>
+            </select>
+            <p class="note">La difficulté des logos s'adapte à votre région : une marque
+              courante chez vous devient une question facile, et rapporte moins de points.</p>
+            <button type="submit">Enregistrer</button>
+          </form>
+        </section>
+
+        <section class="section-compte" aria-labelledby="titre-compte">
+          <h2 id="titre-compte">Mon compte</h2>
+          <div class="grille-compte">
+            <section class="carte" aria-labelledby="titre-pseudonyme">
+              <h3 id="titre-pseudonyme">Pseudonyme</h3>
+              <form id="form-pseudonyme" class="formulaire">
+                <label for="nouveau-pseudonyme">Nouveau pseudonyme</label>
+                <input type="text" id="nouveau-pseudonyme" name="nom" required
+                       minlength="1" maxlength="40" autocomplete="nickname">
+                <p class="note">C'est le nom affiché dans le classement.</p>
+                <button type="submit">Changer de pseudonyme</button>
+              </form>
+            </section>
+
+            <section class="carte" aria-labelledby="titre-mot-de-passe">
+              <h3 id="titre-mot-de-passe">Mot de passe</h3>
+              <form id="form-mot-de-passe" class="formulaire">
+                <label for="mdp-actuel">Mot de passe actuel</label>
+                <input type="password" id="mdp-actuel" name="actuel" required autocomplete="current-password">
+                <label for="mdp-nouveau">Nouveau mot de passe</label>
+                <input type="password" id="mdp-nouveau" name="nouveau" required
+                       minlength="10" maxlength="71" autocomplete="new-password">
+                <label for="mdp-confirmation">Confirmer le nouveau mot de passe</label>
+                <input type="password" id="mdp-confirmation" name="confirmation" required
+                       minlength="10" maxlength="71" autocomplete="new-password">
+                <p class="note">Au moins 10 caractères, sans reprendre votre pseudonyme ni votre courriel.
+                  Vos autres appareils seront déconnectés.</p>
+                <button type="submit">Changer de mot de passe</button>
+              </form>
+            </section>
+
+            <section class="carte carte-danger" aria-labelledby="titre-suppression">
+              <h3 id="titre-suppression">Supprimer mon compte</h3>
+              <form id="form-suppression" class="formulaire">
+                <p class="note">Votre compte, vos parties, vos badges et votre historique d'entraînement
+                  seront effacés <strong>définitivement</strong>. Vous disparaîtrez du classement.</p>
+                <label for="suppression-confirmation">Tapez SUPPRIMER pour confirmer</label>
+                <input type="text" id="suppression-confirmation" name="confirmation" required
+                       autocomplete="off" spellcheck="false">
+                <label for="suppression-mdp">Mot de passe</label>
+                <input type="password" id="suppression-mdp" name="motDePasse" required autocomplete="current-password">
+                <button type="submit" class="bouton-danger" disabled>Supprimer définitivement mon compte</button>
+              </form>
+            </section>
+          </div>
+        </section>
+      </div>
     </div>
   </main>
 

@@ -51,6 +51,8 @@ routerAdd("GET", "/api/quiz/modes", (e) => {
     { mode: "", nombre: 0 },
   )) compteurs[ligne.mode] = ligne.nombre;
 
+  // Le Zoom n'a pas de questions à lui : il compte celles qui ont leurs gros plans.
+  compteurs.zoom = require(`${__hooks}/quiz/zoom.js`).nombreJouables($app);
   return e.json(200, Object.keys(q.MODES).map((mode) => ({
     mode, titre: q.MODES[mode].titre, questions: compteurs[mode] || 0,
     coefficient: q.MODES[mode].coefficient,
@@ -78,7 +80,11 @@ routerAdd("POST", "/api/quiz/parties", (e) => {
   // La difficulté dépend de la région du joueur : le filtre se fait donc
   // ici plutôt que dans la requête.
   const voulue = q.DIFFICULTES[difficulte];
-  const { niveau, leurresDe, jouables: toutesJouables } = q.preparerTirage($app, mode, region);
+  const zoom = mode === "zoom" ? require(`${__hooks}/quiz/zoom.js`) : null;
+  if (zoom && impossible) return q.erreur(e, 400, "La difficulté Impossible ne se joue pas en Zoom.");
+  const { niveau, leurresDe, jouables: toutesJouables } = zoom
+    ? zoom.preparerTirageZoom($app, region)
+    : q.preparerTirage($app, mode, region);
   // Impossible : seulement les photos dont les quarts existent.
   const jouables = toutesJouables.filter((r) => (voulue === null || niveau[r.id] === voulue)
     && (!impossible || r.getString("fichier")));
@@ -86,7 +92,10 @@ routerAdd("POST", "/api/quiz/parties", (e) => {
     return q.erreur(e, 409, "Pas encore assez de questions dans ce mode. Revenez bientôt !");
   }
 
-  const tirage = q.melanger(jouables.slice()).slice(0, q.NB_QUESTIONS);
+  // Zoom : les trois épreuves à tour de rôle, pas seulement des modèles.
+  const tirage = zoom
+    ? zoom.tirerMelange(jouables, q.NB_QUESTIONS)
+    : q.melanger(jouables.slice()).slice(0, q.NB_QUESTIONS);
 
   let partie, premiere;
   $app.runInTransaction((tx) => {
@@ -192,7 +201,17 @@ routerAdd("POST", "/api/quiz/parties/{id}/reponse", (e) => {
     const correcte = impossible ? trouve === 2 : !tempsEcoule && choix === bonneReponse;
 
     let points = 0, bonus = 0;
-    if (impossible && trouve > 0) {
+    // Zoom : niveau affiché au moment de répondre, d'après le temps mesuré
+    // par le serveur (un palier toutes les 5 s).
+    const zoomModule = p.getString("mode") === "zoom" ? require(`${__hooks}/quiz/zoom.js`) : null;
+    const zoom = zoomModule ? zoomModule.ZOOM : null;
+    const niveauZoom = zoom ? Math.min(zoom.niveaux, 1 + Math.floor(dureeMs / zoom.paliersMs)) : null;
+    if (zoom && correcte) {
+      // Plus tôt on reconnaît l'image, plus on gagne : de 400 points à la
+      // première seconde à 100 à la fin, en baissant régulièrement. Pas de
+      // bonus de rapidité, le barème en tient déjà lieu.
+      points = zoomModule.pointsZoom(dureeMs);
+    } else if (impossible && trouve > 0) {
       // Base fixe : ×3 pour le modèle, ×1 pour la marque, plus la rapidité.
       const rapidite = Math.max(0, q.DUREE_MAX_QUESTION_MS - dureeMs) / q.DUREE_MAX_QUESTION_MS;
       bonus = Math.floor(q.BONUS_RAPIDITE_MAX * rapidite);
@@ -240,10 +259,15 @@ routerAdd("POST", "/api/quiz/parties/{id}/reponse", (e) => {
       tempsEcoule,
       bonneReponse,
       revision: q.lienRevision(question),
+      // Épreuve de la question : le libellé de l'explication en dépend
+      // (« À quoi ça sert » pour une pièce, « Le saviez-vous » pour un terme).
+      modeQuestion: question.getString("mode"),
       explication: question.getString("explication") || null,
+      credit: q.creditDe(question),
       infos: q.infosDe(question),
       points,
       bonusRapidite: bonus,
+      niveauZoom,
       dureeMs,
       score: p.getInt("score"),
       bonnesReponses: p.getInt("bonnes_reponses"),
@@ -306,6 +330,25 @@ routerAdd("GET", "/api/quiz/parties/{id}/image", (e) => {
   // Terminologie : question sans image.
   if (!question.getString("image")) return e.json(404, { erreur: "Aucune image à afficher." });
   e.response.header().set("Cache-Control", "no-store, private");
+  // Zoom : le niveau demandé (?niveau=1 à 4), seulement s'il est déjà
+  // dévoilé. Le serveur en juge d'après l'heure d'envoi de la question :
+  // demander le niveau 4 dès la première seconde est refusé. Le niveau 4 est
+  // l'image entière, servie plus bas comme pour les autres épreuves.
+  if (partie.getString("mode") === "zoom") {
+    const zoom = require(`${__hooks}/quiz/zoom.js`);
+    const demande = Number(e.request.url.query().get("niveau")) || 1;
+    if (demande < 1 || demande > zoom.ZOOM.niveaux) return e.json(400, { erreur: "Niveau inconnu." });
+    if (demande > zoom.niveauAtteint(partie)) return e.json(403, { erreur: "Ce niveau n'est pas encore dévoilé." });
+    if (demande < zoom.ZOOM.niveaux) {
+      let octets;
+      try {
+        octets = $os.readFile(zoom.cheminGrosPlan(question, demande));
+      } catch (_) {
+        return e.json(404, { erreur: "Gros plan introuvable." });
+      }
+      return e.blob(200, "image/jpeg", octets);
+    }
+  }
   // Impossible : seulement le quart tiré au sort (préparé par
   // outils/decouper_quarts.py), jamais la photo entière avant la réponse.
   if (impossible) {
@@ -333,20 +376,57 @@ routerAdd("GET", "/api/quiz/classement", (e) => {
   const mode = String(e.request.url.query().get("mode") || "").trim();
   if (mode && !q.MODES[mode]) return q.erreur(e, 400, "Mode inconnu.");
   if (mode && q.MODES[mode].sansPoints) return q.erreur(e, 400, "Cette épreuve n'a pas de classement.");
+  // Joueur connecté : sa ligne est marquée (« moi ») pour être mise en
+  // évidence, sans envoyer l'identifiant des autres joueurs.
+  const j = q.joueur(e);
+  const moi = j ? j.id : "";
 
   return e.json(200, q.lignes(
     // Jamais NULL : PocketBase ne sait pas le ranger dans un champ texte, et la
     // requête entière échouait pour un joueur sans région.
     "SELECT u.name AS nom, COALESCE(u.region, '') AS region, MAX(p.score) AS meilleur_score, " +
     "COUNT(*) AS parties_jouees, " +
-    "SUM(p.bonnes_reponses) AS total_bonnes " +
+    "SUM(p.bonnes_reponses) AS total_bonnes, (p.utilisateur = {:moi}) AS moi " +
     "FROM parties p JOIN users u ON u.id = p.utilisateur " +
     // Les parties de terminologie ne rapportent aucun point : hors classement.
     "WHERE p.terminee = TRUE AND p.mode != 'terminologie' AND ({:mode} = '' OR p.mode = {:mode}) " +
     "GROUP BY p.utilisateur ORDER BY meilleur_score DESC LIMIT 50",
-    { mode },
-    { nom: "", region: "", meilleur_score: 0, parties_jouees: 0, total_bonnes: 0 },
+    { mode, moi },
+    { nom: "", region: "", meilleur_score: 0, parties_jouees: 0, total_bonnes: 0, moi: false },
   ));
+});
+
+/* Position du joueur connecté dans le classement, pour l'afficher quand il
+   n'est pas dans les 50 premiers. Rang = 1 + nombre de joueurs dont le
+   meilleur score est strictement supérieur (mêmes filtres que le
+   classement). 204 si le joueur n'a pas encore de partie classée. */
+routerAdd("GET", "/api/quiz/classement/moi", (e) => {
+  const q = require(`${__hooks}/quiz/commun.js`);
+  const j = q.joueur(e);
+  if (!j) return q.erreur(e, 401, "Non connecté.");
+  const mode = String(e.request.url.query().get("mode") || "").trim();
+  if (mode && !q.MODES[mode]) return q.erreur(e, 400, "Mode inconnu.");
+  if (mode && q.MODES[mode].sansPoints) return q.erreur(e, 400, "Cette épreuve n'a pas de classement.");
+
+  const filtre = "p.terminee = TRUE AND p.mode != 'terminologie' AND ({:mode} = '' OR p.mode = {:mode})";
+  const ligne = q.lignes(
+    "SELECT COUNT(*) AS parties_jouees, COALESCE(MAX(p.score), 0) AS meilleur_score, " +
+    `COALESCE(SUM(p.bonnes_reponses), 0) AS total_bonnes FROM parties p WHERE p.utilisateur = {:u} AND ${filtre}`,
+    { u: j.id, mode },
+    { parties_jouees: 0, meilleur_score: 0, total_bonnes: 0 },
+  )[0];
+  if (!ligne.parties_jouees) return e.noContent(204);
+
+  const devant = q.lignes(
+    `SELECT COUNT(*) AS n FROM (SELECT MAX(p.score) AS meilleur FROM parties p WHERE ${filtre} ` +
+    "AND p.utilisateur != '' GROUP BY p.utilisateur HAVING meilleur > {:score})",
+    { mode, score: ligne.meilleur_score },
+    { n: 0 },
+  )[0].n;
+
+  return e.json(200, {
+    rang: devant + 1, nom: j.getString("name"), region: j.getString("region") || "", moi: true, ...ligne,
+  });
 });
 
 routerAdd("GET", "/api/quiz/mes-statistiques", (e) => {

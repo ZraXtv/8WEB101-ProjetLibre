@@ -30,6 +30,12 @@ photo sont dans `donnees/modeles.json` et s'affichent sous l'image pendant
 le jeu. Quand un texte de la photo donnait la réponse (badge « M3 » ou
 « GT-R », affichette de vente), il a été flouté, ce que le crédit signale.
 
+Le bruit de turbo (`pb_public/assets/sons/turbo.mp3`) est un extrait de
+[*Peugeot 406 Turbo (turbocharged, HKS blow-off valve) - engine and exhaust
+sound*](https://commons.wikimedia.org/wiki/File:Peugeot_406_Turbo_(turbocharged,_HKS_blow-off_valve)_-_engine_and_exhaust_sound_(YouTube_kx0Tvu4_K04).opus),
+par nick7100 (YouTube), sous licence CC BY 3.0 : 2,7 s, ramenées en mono
+et au même volume que les autres sons.
+
 ```bash
 cd pocketbase
 cp .env.example .env     # puis renseigner ADMIN_EMAIL et ADMIN_PASSWORD
@@ -99,17 +105,23 @@ pocketbase/
 │   ├── 1790000005_photos_pieces.js     photos Wikimedia Commons des pièces
 │   ├── 1790000006_recadrage_photos.js  photos des pièces recadrées
 │   ├── 1790000012_infos_logos.js       fiche des marques (fondation, pays, sigle)
-│   └── 1790000013_terminologie.js      épreuve Terminologie (34 termes)
+│   ├── 1790000013_terminologie.js      épreuve Terminologie
+│   ├── …                               entraînement, Impossible, terminologie, limites
+│   └── 1790000022_zoom.js              épreuve Zoom
 ├── pb_hooks/           logique côté serveur
 │   ├── quiz.pb.js          API du jeu (/api/quiz/…)
 │   ├── entrainement.pb.js  API du mode entraînement (/api/quiz/entrainement…)
 │   ├── securite.pb.js      politique de mots de passe, en-têtes HTTP
+│   ├── nettoyage.pb.js     suppression des parties abandonnées
 │   └── quiz/               modules partagés (regions.js : difficulté par région,
-│                           entrainement.js : alternance, niveaux, révisions)
+│                           entrainement.js : alternance, niveaux, révisions,
+│                           zoom.js : épreuve Zoom)
 ├── pb_public/          le site : pages, CSS, JS, polices, explorateur 3D
 ├── donnees/            questions de départ et leurs images (non publiques)
 ├── outils/simplifier.mjs   allègement des modèles 3D (voir pb_public/anatomie/README.md)
 ├── outils/importer_modeles.py  import des modèles de voitures (Wikidata, Commons)
+├── outils/decouper_zoom.py     gros plans de l'épreuve Zoom
+├── tests/              tests automatisés (node --test "tests/*.test.mjs")
 ├── demarrer.sh / demarrer.ps1, Dockerfile, docker-compose.yml
 ├── .env.example        réglages propres à chaque machine
 ├── VERSION             version de PocketBase utilisée
@@ -185,6 +197,65 @@ Commons, la placer dans `donnees/images/pieces/`, ajouter l'entrée dans
 et `explication`), puis la charger dans la base (nouvelle migration, ou
 tableau de bord).
 
+### L'épreuve Zoom
+
+L'image commence par un **gros plan** sur un détail (le cheval de Ferrari,
+le moyeu d'une jante, la calandre d'une voiture), puis la vue **recule en
+continu** pendant 20 secondes jusqu'à l'image entière. Une bonne réponse
+rapporte **400 points tout au début**, puis de moins en moins jusqu'à 100 :
+il faut choisir entre répondre tôt et attendre de mieux voir.
+
+- Les questions mélangent logos, pièces et modèles faciles (381 images),
+  à tour de rôle ; les mauvaises réponses viennent de la même épreuve.
+- `outils/sources_hd.py` récupère sur Wikimedia Commons une version en
+  haute définition de chaque image (1280 px ; rendu des SVG pour les logos,
+  recadré comme le logo du jeu par comparaison d'images), gardée hors du
+  dépôt dans `outils/.cache/`. Les photos floutées à la main (badge qui
+  donnait la réponse) gardent l'image du jeu.
+- `outils/decouper_zoom.py` en tire, dans `donnees/images/zoom/<épreuve>/`,
+  trois gros plans emboîtés centrés sur la zone la plus riche en détails, et
+  `cadres.json`, la position de chaque cadrage. Le départ montre 30 % de
+  l'image (plus si l'image est petite, pour rester net) ; les niveaux
+  s'espacent régulièrement jusqu'à l'image entière. Une image trop petite
+  pour un vrai zoom n'est pas jouable en Zoom.
+- Anti-triche : le serveur ne sert chaque image (gros plans, puis image
+  entière) qu'au début de son palier de 5 secondes (403 avant), et calcule
+  les points à partir du temps qu'il a mesuré lui-même.
+- Recul continu : la vue remplit tout le cadre, quelles que soient ses
+  proportions (ordinateur ou mobile). La page calcule à chaque image la
+  partie de l'image entière à montrer, toujours comprise dans le gros plan
+  reçu : pas de vide, pas de saut d'une image à la suivante. Sans mouvement
+  si le système demande de réduire les animations.
+- Tests : `tests/zoom.test.mjs`.
+
+### Tests automatisés
+
+Avec le lanceur intégré à Node (rien à installer), contre un serveur lancé :
+
+```
+cd pocketbase
+node --test "tests/*.test.mjs"
+```
+
+`TEST_URL` (par défaut `http://127.0.0.1:8090`) et `TEST_DB` (par défaut
+`pb_data/data.db`, lue sans être modifiée pour connaître les bonnes
+réponses) permettent de viser un autre serveur.
+
+| Fichier | Ce qui est vérifié |
+|---|---|
+| `securite.test.mjs` | pas de réponse ni de crédit dans la question, pas de rôle admin, pas d'accès au compte d'un autre, collections fermées, pas de réponse dans la partie d'un autre, pas d'injection SQL |
+| `zoom.test.mjs` | mélange des épreuves, niveaux refusés avant leur palier, barème 400 / 300 |
+| `terminologie.test.mjs` | familles sans mot commun avec une réponse, 0 point, explication, propositions de la même famille |
+| `pieces.test.mjs` | piston et bielle jamais ensemble, lien de révision après la réponse |
+| `classement.test.mjs` | ligne « moi », position hors top 50 |
+| `compte.test.mjs` | pseudonyme, mot de passe (ancien exigé, règles), suppression en cascade |
+
+26 tests, une douzaine de secondes. Chaque fichier crée au plus deux comptes
+de test (adresses en `.test`) : la limite de 10 inscriptions par quart
+d'heure vaut aussi pour eux, donc relancer la suite plusieurs fois de suite
+peut demander d'attendre ou de redémarrer le serveur. À lancer sur une base
+de développement, pas en production.
+
 ### L'épreuve Terminologie
 
 Une définition s'affiche à la place de l'image, et il faut retrouver le
@@ -192,8 +263,17 @@ terme parmi quatre (cylindrée, couple, sous-virage, empattement…). Elle ne
 rapporte **aucun point**, même sur une bonne réponse : c'est pour apprendre
 le vocabulaire. Ses parties n'entrent ni dans le classement ni dans la
 courbe de progression ; le résultat final se lit en bonnes réponses (7 / 10).
-Les 34 termes sont dans `donnees/terminologie.json` (`reponse`,
-`definition`, `difficulte`), chargés par la migration `1790000013`.
+
+Comme pour les pièces, chaque terme a un **indice**, sa famille
+(« Suralimentation », « Types de carrosserie »… douze en tout, sans jamais
+reprendre un mot d'une réponse), et les mauvaises réponses sont tirées
+d'abord dans cette famille, pour que l'indice ne suffise pas. Après la
+réponse, un encadré « Le saviez-vous » donne un exemple ou une précision.
+
+Les 70 termes sont dans `donnees/terminologie.json` (`reponse`,
+`definition`, `difficulte`, `indice`, `explication`), chargés par les
+migrations `1790000013` et `1790000017` (termes), `1790000019` (familles)
+et `1790000020` (explications).
 
 ### Sons
 
@@ -201,7 +281,9 @@ Chaque réponse validée joue un petit son : deux notes qui montent pour une
 bonne réponse, deux notes graves pour une erreur ou un temps écoulé. Ils
 sont synthétisés par le navigateur (Web Audio), sans fichier audio. Le
 bouton 🔊 / 🔇 à côté du mode sombre les coupe ; le réglage est gardé dans
-le navigateur.
+le navigateur. Les navigateurs bloquent tout son avant le premier clic ou
+la première touche sur la page : d'ici là le bouton affiche 🔈 (« son en
+attente »), et un clic dessus active le son au lieu de le couper.
 
 ### Fiche des marques
 
@@ -238,6 +320,15 @@ connaissait la réponse à l'avance, n'importe qui pourrait la lire dans les
 outils de développement et le classement n'aurait aucune valeur. Pour la
 même raison, la collection `questions` n'est pas lisible par l'API standard
 de PocketBase : seuls les hooks du jeu et le tableau de bord y accèdent.
+
+### Classement
+
+Les 50 meilleurs joueurs, toutes épreuves confondues ou par épreuve (hors
+terminologie). La ligne du joueur connecté est surlignée avec une pastille
+« vous » ; s'il n'est pas dans les 50 premiers, sa position s'ajoute en bas
+du tableau après « … » (deux joueurs ex æquo ont le même rang). Sur
+téléphone, les colonnes « Parties » et « Bonnes réponses » passent en petit
+sous le nom, pour que le tableau tienne dans la largeur de l'écran.
 
 ### Barème
 
@@ -312,6 +403,26 @@ Le logo d'une marque n'apparaît sur son badge qu'une fois trouvé au moins
 une fois ; avant, seule son initiale est affichée. Sinon la page des
 badges servirait d'antisèche pour le quiz des logos.
 
+Pour que le profil reste court, seules deux rangées de badges sont
+affichées, les mieux placés d'abord (or, argent, bronze, puis les marques
+les plus proches de leur prochain palier) ; « Voir les N badges » déplie
+le reste.
+
+### Page Profil
+
+Le profil garde en haut le nom du joueur et ses quatre chiffres clés
+(meilleur score, parties, réussite, bonnes réponses), puis trois onglets
+pour ne pas tout empiler sur une page très longue :
+
+- **Progression** : la courbe, les résultats par épreuve et les parties
+  récentes ;
+- **Badges** : les badges des marques ;
+- **Paramètres** : la région, puis « Mon compte ».
+
+L'onglet ouvert suit l'adresse (`profil.html#badges`, `#parametres`) :
+un lien peut mener directement au bon onglet. Au clavier, les flèches
+gauche et droite passent d'un onglet à l'autre.
+
 ### Courbe de progression
 
 La page « Profil » trace le score de chaque partie terminée, de la plus
@@ -325,9 +436,30 @@ toutes les épreuves ou une seule ; en vue « Tous les modes », chaque
 survol, le toucher ou les flèches du clavier affichent le détail d'une
 partie. Le graphique est dessiné en SVG, sans bibliothèque.
 
+### Mon compte
+
+Dans l'onglet « Paramètres » du profil, la section « Mon compte » permet de :
+
+- **changer de pseudonyme** (celui du classement) ;
+- **changer de mot de passe** : il faut le mot de passe actuel, et les
+  règles de l'inscription s'appliquent. PocketBase déconnecte alors toutes
+  les sessions du compte ; le joueur est reconnecté aussitôt sur l'appareil
+  utilisé, les autres restent déconnectés ;
+- **supprimer son compte** : il faut taper « SUPPRIMER » et redonner son
+  mot de passe, vérifié par le serveur. Les parties, badges et données
+  d'entraînement sont effacés avec le compte (suppression en cascade).
+
+Tout passe par l'API des comptes de PocketBase
+(`/api/collections/users/records/<id>`), dont les règles n'autorisent un
+joueur qu'à modifier ou supprimer son propre compte, et jamais à changer
+son rôle. Le courriel, lui, ne se change pas depuis le site (PocketBase
+demanderait une vérification par courrier).
+
 ## Mode entraînement
 
-Sur l'accueil, le choix « Partie / Entraînement » donne accès à un
+En haut de l'accueil, deux pastilles « Partie classée / Entraînement »
+(aussi dans le petit menu « Jouer », et l'adresse `?type=entrainement`)
+donnent accès à un
 entraînement libre (`entrainement.html`), sur toutes les épreuves ou sur une
 seule. Il faut être connecté : les questions à revoir sont gardées par
 joueur, d'une séance à l'autre.
@@ -377,7 +509,8 @@ obtenu est envoyé dans l'en-tête `Authorization`. Le jeu a sa propre API :
 | POST | `/api/quiz/parties/<id>/question` | Afficher la question en cours et démarrer son chrono |
 | GET | `/api/quiz/parties/<id>/image` | Image de la question en cours |
 | POST | `/api/quiz/parties/<id>/reponse` | Répondre à la question en cours |
-| GET | `/api/quiz/classement?mode=` | Meilleurs scores |
+| GET | `/api/quiz/classement?mode=` | Meilleurs scores (50 premiers ; la ligne du joueur connecté est marquée `moi`) |
+| GET | `/api/quiz/classement/moi?mode=` | Rang du joueur connecté, même hors des 50 premiers |
 | GET | `/api/quiz/mes-statistiques` | Statistiques personnelles |
 | GET | `/api/quiz/ma-progression` | Score de chaque partie terminée, pour la courbe |
 | GET | `/api/quiz/mes-badges` | Badges par marque et progression vers le palier suivant |
@@ -394,13 +527,35 @@ obtenu est envoyé dans l'en-tête `Authorization`. Le jeu a sa propre API :
 | GET | `/api/quiz/admin/questions/<id>/image` | Vignette d'une question (admin) |
 | GET | `/api/quiz/admin/utilisateurs` | Lister les comptes, avec parties et meilleur score (admin) |
 
+## Accessibilité
+
+Le site a été audité avec [axe-core](https://github.com/dequelabs/axe-core)
+(règles WCAG 2.1 A et AA) sur toutes ses pages, en thème clair et sombre :
+aucune violation. Au-delà de ce que l'outil peut vérifier :
+
+- la bonne et la mauvaise réponse sont signalées par une marque ✓ / ✗, pas
+  seulement par la couleur ;
+- la correction (« Bonne réponse ! Plus 299 points. », « Raté, c'était
+  Alpine ») et « Plus que 5 secondes » sont annoncées aux lecteurs d'écran
+  par une zone invisible (fonction `annoncer`) ;
+- à chaque question, le focus va sur l'énoncé, lu avec son numéro
+  (« Question 3 sur 10. ») ; le jeu se joue entièrement au clavier (1 à 4,
+  Entrée) ;
+- texte alternatif des images selon l'épreuve, sans donner la réponse ;
+  titres de page pour les lecteurs d'écran (classe `.visuellement-cache`) ;
+- onglets de la page admin aux flèches, Début et Fin ;
+- les animations et défilements respectent le réglage « réduire les
+  animations » du système.
+
 ## Sécurité
 
 - Mots de passe hachés par PocketBase (bcrypt), 10 caractères minimum ;
   refus des mots de passe courants, uniquement numériques, ou contenant le
   pseudonyme ou le courriel (`pb_hooks/quiz/comptes.js`).
 - Limites de requêtes par adresse IP, sur 15 minutes : 30 connexions,
-  10 inscriptions, 60 parties (réglées dans la migration de structure).
+  10 inscriptions, 60 parties (migration de structure), 20 modifications de
+  compte et 5 suppressions (migration `1790000021`), plus 300 requêtes par
+  10 secondes sur toute l'API.
 - Connexion par jeton en en-tête, jamais par cookie : pas de faille CSRF
   possible.
 - Collections du jeu fermées à l'API standard ; un joueur ne peut ni lire
@@ -412,6 +567,37 @@ obtenu est envoyé dans l'en-tête `Authorization`. Le jeu a sa propre API :
   `Permissions-Policy`, `Cross-Origin-Opener-Policy`.
 - Le contenu venant du serveur est inséré dans les pages avec
   `textContent`, ce qui neutralise le XSS stocké.
+- Rien de ce que reçoit le navigateur avant de répondre ne donne la
+  solution : ni le nom du fichier image (servi sous le nom « image »), ni
+  son crédit (l'auteur d'un logo est souvent la marque), envoyé avec la
+  correction.
+- Parties non terminées depuis plus de 24 heures supprimées chaque nuit et
+  au démarrage (`pb_hooks/nettoyage.pb.js`) : sans compte, n'importe qui peut
+  en lancer, et la base ne grossit plus sans fin.
+
+### Réglages de sécurité pour la mise en ligne (`.env`)
+
+- `PB_PROXY_IP_HEADER` : derrière un proxy HTTPS, l'en-tête où il transmet
+  la vraie adresse IP (en général `X-Forwarded-For`). Sans lui, toutes les
+  requêtes semblent venir du proxy et les limites par adresse s'appliquent
+  au site entier. À laisser vide sans proxy.
+- `PB_SUPERUSER_IPS` : adresses autorisées à ouvrir le tableau de bord
+  (`/_/`), qui donne accès à toute la base.
+- `PB_ORIGINS` : sites autorisés à appeler l'API depuis un autre domaine.
+- HTTPS et l'en-tête `Strict-Transport-Security` sont à régler sur le proxy.
+
+### Bilan de sécurité (décembre 2026)
+
+Tentatives menées contre une copie de la base, toutes bloquées : se créer
+un compte admin ou se donner le rôle, se marquer « vérifié », changer de
+courriel ou de mot de passe sans confirmation, lire, renommer ou supprimer
+le compte d'un autre, lire les collections du jeu, répondre dans la partie
+d'un autre ou hors des propositions, injection SQL dans les filtres,
+contournement de la redirection après connexion. Le bilan a corrigé : la
+fuite du crédit des images avant la réponse, l'absence de limite sur le
+changement de mot de passe, les limites par adresse inopérantes derrière
+un proxy, le tableau de bord ouvert à tous, et l'accumulation des parties
+abandonnées.
 
 ## Mise en ligne
 

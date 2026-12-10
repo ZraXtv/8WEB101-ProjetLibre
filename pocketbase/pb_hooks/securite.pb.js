@@ -48,6 +48,42 @@ onBootstrap((e) => {
     "base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
 });
 
+/* Derrière un proxy HTTPS (Caddy, Nginx…), toutes les requêtes semblent
+   venir du proxy : les limites par adresse IP (connexions, inscriptions…)
+   s'appliqueraient alors au site entier, et une seule personne pourrait
+   bloquer la connexion de tout le monde. PB_PROXY_IP_HEADER (dans .env)
+   donne l'en-tête où le proxy écrit la vraie adresse, par exemple
+   X-Forwarded-For. Vide par défaut : sans proxy, faire confiance à cet
+   en-tête permettrait à chacun d'inventer son adresse pour contourner les
+   limites. L'adresse retenue est la plus à droite, celle qu'ajoute le proxy
+   lui-même (le client peut écrire ce qu'il veut à gauche). */
+onBootstrap((e) => {
+  e.next();
+  const entete = String($os.getenv("PB_PROXY_IP_HEADER") || "").trim();
+  const reglages = e.app.settings();
+  const actuel = reglages.trustedProxy.headers.join(",");
+  if (actuel === entete) return;
+  reglages.trustedProxy.headers = entete ? [entete] : [];
+  reglages.trustedProxy.useLeftmostIP = false;
+  e.app.save(reglages);
+});
+
+/* Tableau de bord (/_/) réservé à certaines adresses IP : PB_SUPERUSER_IPS
+   dans .env, adresses ou plages séparées par des virgules (par exemple
+   « 127.0.0.1,192.168.1.0/24 »). Le tableau de bord donne accès à toute la
+   base ; en ligne, seul le mot de passe le protégeait. Vide par défaut :
+   aucune restriction. Avec un proxy, régler aussi PB_PROXY_IP_HEADER, sans
+   quoi seule l'adresse du proxy serait vue. */
+onBootstrap((e) => {
+  e.next();
+  const adresses = String($os.getenv("PB_SUPERUSER_IPS") || "")
+    .split(",").map((a) => a.trim()).filter(Boolean);
+  const reglages = e.app.settings();
+  if (reglages.superuserIPs.join(",") === adresses.join(",")) return;
+  reglages.superuserIPs = adresses;
+  e.app.save(reglages);
+});
+
 routerUse((e) => {
   const chemin = e.request.url.path;
   const h = e.response.header();
