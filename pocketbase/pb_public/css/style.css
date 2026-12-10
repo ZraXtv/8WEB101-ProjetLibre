@@ -1899,6 +1899,8 @@ tbody tr:hover { background: var(--surface-2); }
   grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
   gap: 10px;
 }
+/* Message « aucun badge » : toute la largeur, pas une colonne de badge. */
+.grille-badges > .etat-vide { grid-column: 1 / -1; }
 
 .badge {
   --couleur-palier: var(--filet);
