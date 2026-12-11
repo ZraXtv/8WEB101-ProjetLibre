@@ -14,6 +14,92 @@ JavaScript. L'ancienne version (serveur Flask) est conservée dans
 **Version en ligne : <https://projet.pellev.fr>** (voir
 [Mise en ligne](#mise-en-ligne)).
 
+| | |
+|---|---|
+| ![Accueil : choix Partie classée ou Entraînement, difficulté, épreuves](docs/captures/accueil.jpg) | ![Une question de logos : quatre propositions et le chrono](docs/captures/question.jpg) |
+| ![Le Zoom : l'image recule pendant que les points baissent](docs/captures/zoom.jpg) | ![Le profil en mode sombre : statistiques et courbe de progression](docs/captures/profil.jpg) |
+
+## En bref
+
+- **Cinq épreuves** : les logos des marques, les modèles sur photo (près
+  de 1 000), les pièces mécaniques, le [Zoom](#lépreuve-zoom) (l'image se
+  dévoile peu à peu, répondre tôt rapporte plus) et la
+  [Terminologie](#lépreuve-terminologie) (vocabulaire, sans points).
+- **Partie classée ou entraînement** : en partie, des points, un chrono et un
+  bonus de rapidité ([barème](#barème)) ; en [entraînement](#mode-entraînement),
+  ni points ni chrono, et les questions ratées reviennent jusqu'à ce qu'on
+  les sache.
+- **Difficulté au choix** (Facile, Moyen, Difficile ou les trois), une
+  difficulté [Impossible](#difficulté-impossible), et des logos plus ou moins
+  difficiles [selon la région du joueur](#difficulté-selon-la-région).
+- **[Classement](#classement)** par épreuve, avec sa propre place même hors du top 50.
+- **[Profil](#page-profil)** : statistiques, [courbe de progression](#courbe-de-progression),
+  [badges](#badges) par marque (bronze, argent, or), région et
+  [compte](#mon-compte) (pseudonyme, mot de passe, suppression).
+- **[Anatomie 3D](#anatomie-3d)** : une Porsche 911 et son moteur à explorer ; après
+  une question de pièce, « Réviser en 3D » montre la pièce dans le moteur.
+- **[Fiche de la marque](#fiche-des-marques)** après chaque logo (année, pays, sens du sigle).
+- **Confort** : mode sombre, [sons](#sons) qu'on peut couper, site utilisable
+  au téléphone, au clavier et au lecteur d'écran ([accessibilité](#accessibilité)).
+- **Sûr** : rien ne donne la réponse avant d'avoir répondu, temps mesuré
+  par le serveur, limites contre les abus ([sécurité](#sécurité)).
+
+## Technologies
+
+| Rôle | Outil |
+|---|---|
+| Serveur, base de données, comptes | [PocketBase](https://pocketbase.io) 0.40.5 (hooks JavaScript dans `pb_hooks/`) |
+| Pages | HTML, CSS et JavaScript **sans framework** ; police Archivo |
+| Courbe de progression | SVG dessiné à la main, sans bibliothèque |
+| Sons | Web Audio (sons synthétisés dans le navigateur) |
+| Anatomie 3D | [three.js](https://threejs.org), avec Draco, Meshopt et three-mesh-bvh |
+| Préparation des images | Python et Pillow (`pocketbase/outils/`) |
+| Tests | `node --test` (tests de l'API), axe-core (accessibilité) |
+| Mise en ligne | Docker derrière un proxy HTTPS (Caddy) |
+
+## Équipe
+
+Projet libre du cours 8WEB101 *Technologies Web* (UQAC, automne 2026),
+réalisé en binôme par **ZraXtv** et **Senku40k8**.
+
+## Sommaire
+
+- [En bref](#en-bref)
+- [Technologies](#technologies)
+- [Équipe](#équipe)
+- [Lancer le projet](#lancer-le-projet)
+  - [Administrateurs](#administrateurs)
+- [Structure](#structure)
+  - [Ajouter des questions](#ajouter-des-questions)
+  - [Importer des modèles](#importer-des-modèles)
+  - [L'épreuve des pièces](#lépreuve-des-pièces)
+  - [L'épreuve Zoom](#lépreuve-zoom)
+  - [Tests automatisés](#tests-automatisés)
+  - [L'épreuve Terminologie](#lépreuve-terminologie)
+  - [Sons](#sons)
+  - [Fiche des marques](#fiche-des-marques)
+- [Comment marche une partie](#comment-marche-une-partie)
+  - [Classement](#classement)
+  - [Barème](#barème)
+  - [Difficulté des logos](#difficulté-des-logos)
+  - [Difficulté selon la région](#difficulté-selon-la-région)
+  - [Difficulté Impossible](#difficulté-impossible)
+  - [Badges](#badges)
+  - [Page Profil](#page-profil)
+  - [Courbe de progression](#courbe-de-progression)
+  - [Mon compte](#mon-compte)
+- [Mode entraînement](#mode-entraînement)
+- [API](#api)
+- [Accessibilité](#accessibilité)
+- [Sécurité](#sécurité)
+  - [Réglages de sécurité pour la mise en ligne (`.env`)](#réglages-de-sécurité-pour-la-mise-en-ligne-env)
+  - [Bilan de sécurité (décembre 2026)](#bilan-de-sécurité-décembre-2026)
+- [Mise en ligne](#mise-en-ligne)
+  - [La version en ligne : projet.pellev.fr](#la-version-en-ligne--projetpellevfr)
+- [Anatomie 3D](#anatomie-3d)
+- [Images et licences](#images-et-licences)
+  - [Crédits des sons](#crédits-des-sons)
+
 ## Lancer le projet
 
 Tout se passe dans le dossier `pocketbase/`. Au premier lancement, la base
@@ -683,7 +769,7 @@ chargée depuis leur site (autorisé dans la CSP, pour les images seulement).
 Les logos restent des marques déposées. Leur usage ici est pédagogique et
 non commercial, sans lien ni approbation des constructeurs.
 
-### Sons
+### Crédits des sons
 
 Les détonations de l'animation cachée du logo
 (`pb_public/assets/sons/coups-de-feu.ogg`) viennent de
