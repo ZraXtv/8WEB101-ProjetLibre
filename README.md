@@ -11,6 +11,9 @@ site. La logique du jeu tourne dans PocketBase sous forme de hooks
 JavaScript. L'ancienne version (serveur Flask) est conservée dans
 [backup/](backup/).
 
+**Version en ligne : <https://projet.pellev.fr>** (voir
+[Mise en ligne](#mise-en-ligne)).
+
 ## Lancer le projet
 
 Tout se passe dans le dossier `pocketbase/`. Au premier lancement, la base
@@ -604,6 +607,45 @@ abandonnées.
 Le dossier `pocketbase/` se déploie tel quel chez un hébergeur qui fait
 tourner PocketBase (PocketHost, Fly.io, un petit serveur VPS avec Docker…),
 derrière HTTPS. Mettre alors `PB_HTTP=0.0.0.0:8090` dans `.env`.
+
+### La version en ligne : projet.pellev.fr
+
+Le site tourne sur un VPS personnel, à l'adresse
+<https://projet.pellev.fr> :
+
+- **Docker** : le dossier `pocketbase/` est copié dans une image Docker
+  (PocketBase, hooks, migrations, pages et données du jeu), lancée en
+  conteneur qui redémarre tout seul.
+- **Reverse proxy HTTPS** (Caddy) devant le conteneur : certificat HTTPS
+  automatique, en-tête `Strict-Transport-Security`, protection contre les
+  abus. Le conteneur n'est pas exposé directement sur Internet.
+- **Base de données** : dans un volume Docker, séparé de l'image. Elle
+  survit aux mises à jour et aux reconstructions.
+- **Tableau de bord PocketBase** (`/_/`) : fermé au public (réponse 404),
+  accessible seulement depuis un accès privé à l'administration.
+- **Réglages** : le fichier `.env` du serveur (variables décrites plus
+  haut), jamais versionné.
+
+**Mettre le site à jour.** Le serveur n'a pas de clone git : on y recopie
+le dossier `pocketbase/` du dépôt, **sans** `pb_data/` (la base) ni `.env`
+(les réglages du serveur), puis on reconstruit le conteneur :
+
+```bash
+docker compose up -d --build
+```
+
+Les fichiers étant copiés dans l'image, **toute** modification, même une
+simple page de `pb_public/`, demande cette reconstruction. Les migrations
+s'appliquent toutes seules au démarrage.
+
+**Sauvegarder.** Aucune sauvegarde n'est automatique : avant une mise à
+jour importante ou une séance de tests, archiver le volume de la base, par
+exemple :
+
+```bash
+docker run --rm -v <volume-de-la-base>:/donnees -v "$PWD":/sauvegarde alpine \
+  tar czf /sauvegarde/pb_data-$(date +%F).tar.gz -C /donnees .
+```
 
 Pour héberger les pages sur **GitHub Pages** et PocketBase ailleurs :
 publier le contenu de `pocketbase/pb_public/`, renseigner l'adresse du
